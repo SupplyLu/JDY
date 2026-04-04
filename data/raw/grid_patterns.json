@@ -1,0 +1,29 @@
+[
+  {
+    "time_slot": "peak",
+    "start_hour": 8,
+    "end_hour": 10,
+    "load_ratio": 0.8959140197686826,
+    "load_level": "high",
+    "dispatch_cost": 0.1525010755222667,
+    "description": "早峰电网高负荷"
+  },
+  {
+    "time_slot": "flat",
+    "start_hour": 11,
+    "end_hour": 17,
+    "load_ratio": 0.5550058636738239,
+    "load_level": "medium",
+    "dispatch_cost": 0.06116053690744114,
+    "description": "平峰电网中等负荷"
+  },
+  {
+    "time_slot": "valley",
+    "start_hour": 18,
+    "end_hour": 6,
+    "load_ratio": 0.3472942428328025,
+    "load_level": "low",
+    "dispatch_cost": 0.03383497437114557,
+    "description": "夜间电网低负荷"
+  }
+]

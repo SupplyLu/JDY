@@ -1,0 +1,48 @@
+import pytest
+from httpx import AsyncClient, ASGITransport
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "backend"))
+
+from app.main import app
+
+
+@pytest.mark.asyncio
+async def test_get_experiments_returns_comparison():
+    """Test that GET /experiments returns algorithm comparison."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/experiments")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "algorithms" in data
+
+
+@pytest.mark.asyncio
+async def test_get_experiments_with_limit():
+    """Test that limit parameter limits number of stations tested."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/experiments?limit=5")
+
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_post_feedback_records_user_choice():
+    """Test that POST /feedback records user feedback."""
+    feedback_data = {
+        "user_id": "test_user",
+        "station_id": "S001",
+        "rating": 4,
+        "comment": "Good service"
+    }
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/v1/feedback", json=feedback_data)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"

@@ -1,0 +1,26 @@
+[
+  {
+    "time_slot": "peak",
+    "start_hour": 7,
+    "end_hour": 9,
+    "congestion_index": 0.9278853596915768,
+    "estimated_minutes": 10.375161328340004,
+    "description": "早晚高峰拥堵"
+  },
+  {
+    "time_slot": "flat",
+    "start_hour": 10,
+    "end_hour": 16,
+    "congestion_index": 0.45500586367382384,
+    "estimated_minutes": 8.785685905190583,
+    "description": "平峰时段"
+  },
+  {
+    "time_slot": "valley",
+    "start_hour": 17,
+    "end_hour": 21,
+    "congestion_index": 0.3472942428328025,
+    "estimated_minutes": 9.383497437114556,
+    "description": "夜间低峰"
+  }
+]
