@@ -60,6 +60,13 @@ async def test_post_recommend_with_algorithm_selection():
         )
         assert response_nsga3.status_code == 200
 
+        # Test NSGA-II
+        response_nsga2 = await client.post(
+            "/api/v1/recommend?algorithm=nsga2",
+            json=request_data
+        )
+        assert response_nsga2.status_code == 200
+
         # Test nearest
         response_nearest = await client.post(
             "/api/v1/recommend?algorithm=nearest",

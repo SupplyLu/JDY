@@ -70,15 +70,18 @@
 - [x] 实现核心评价函数 (algorithm/core/objectives.py)
 - [x] 实现基线推荐算法 (nearest_first, cheapest_first, weighted_score)
 - [x] 实现 NSGA-III 优化器 (algorithm/core/nsga3_optimizer.py)
+- [x] 实现 NSGA-II 对比算法 (algorithm/core/nsga2_optimizer.py)
 - [x] 实现评估指标 (HV/GD/IGD)
 - [x] 实现实验运行器 (algorithm/experiments/experiment_runner.py)
 - [x] 完成算法层测试 (tests/algorithm/* 全通过)
 - [x] 实现 FastAPI 后端主入口与路由 (main, recommendation, stations, experiments)
 - [x] 实现后端数据模型与数据融合服务
+- [x] 实现推荐服务 (backend/app/services/recommender.py)
 - [x] 完成后端接口测试 (tests/backend/* 全通过)
+- [x] 创建 requirements.txt 依赖清单
+- [x] L2 级别复核完成并修复关键缺口
 
 #### 进行中
-- [ ] 后端服务文档补充与启动脚本完善
 - [ ] 前端页面开发与联调
 
 #### 待办
@@ -92,17 +95,18 @@
 - 模拟数据为主，确保结果可复现
 - 按"数据→算法→后端→前端→答辩"顺序推进
 
-#### 当前业务状态快照
-- **当前阶段**: 算法层与后端接口层已完成，系统已具备“数据生成→算法推荐→API输出”闭环能力，正进入前端开发与联调阶段。
+#### 当前业务状态快照 (2026-04-04 L2复核后)
+- **当前阶段**: L2 级别复核完成，关键缺口已修复。系统已具备完整算法对比能力（NSGA-III/NSGA-II/基线），后端 API 稳定，正进入前端开发阶段。
 - **当前可运行链路**:
   1. `simulation/*.py` 生成多源模拟数据
-  2. `algorithm/*` 完成目标函数、NSGA-III、基线算法、实验评估
-  3. `backend/app/*` 提供推荐、站点、实验、反馈 API
+  2. `algorithm/*` 完成目标函数、NSGA-III、NSGA-II、基线算法、实验评估
+  3. `backend/app/*` 提供推荐、站点、实验、反馈 API（含 NSGA-II 对比）
 - **当前已落地能力**:
-  - 全量测试通过：`tests/simulation` + `tests/algorithm` + `tests/backend`（共 40 项）
-  - NSGA-III 与三类基线算法可统一输出推荐结果
-  - 实验运行器可输出算法对比结构化结果
+  - 全量测试通过：`tests/simulation` + `tests/algorithm` + `tests/backend`（共 42 项）
+  - NSGA-III、NSGA-II 与三类基线算法可统一输出推荐结果
+  - 实验运行器可输出 NSGA-III vs NSGA-II vs 基线算法的结构化对比
   - FastAPI 接口可直接供前端调用
+  - 依赖清单 `requirements.txt` 已创建，便于环境复现
 - **当前未完成核心能力**:
   - 前端页面实现与接口联调
   - 答辩可视化图表与演示流程打磨
@@ -110,6 +114,14 @@
   1. 实现 `frontend/src/views/*` 与 `frontend/src/components/*`
   2. 接入 `backend` API 并完成页面联调
   3. 生成答辩用对比图与实验结论页面
+- **L2 复核修复项**:
+  - ✅ 创建 `requirements.txt`
+  - ✅ 实现 `algorithm/core/nsga2_optimizer.py` 及测试
+  - ✅ 实现 `backend/app/services/recommender.py`
+  - ✅ 重构 `backend/app/routers/recommendation.py` 使用 recommender 服务
+  - ✅ 更新 `algorithm/experiments/experiment_runner.py` 支持 NSGA-II
+  - ✅ 清理开发手册重复章节
+  - ✅ 全量测试 42/42 通过
 
 ---
 
@@ -321,7 +333,6 @@ JDY/                                    # 项目根目录
 | vehicle_profiles.json | data/raw/ | 车辆画像 | ✅ 已生成 |
 | traffic_patterns.json | data/raw/ | 路况模式 | ✅ 已生成 |
 | grid_patterns.json | data/raw/ | 电网模式 | ✅ 已生成 |
-
 ### 后端层文件
 
 | 文件 | 路径 | 作用 | 状态 |
@@ -331,12 +342,13 @@ JDY/                                    # 项目根目录
 | stations.py | backend/app/routers/ | 站点接口 | ✅ 已实现 |
 | experiments.py | backend/app/routers/ | 实验接口 | ✅ 已实现 |
 | data_fusion.py | backend/app/services/ | 数据融合 | ✅ 已实现 |
-| recommender.py | backend/app/services/ | 推荐服务 | ⬜ 待实现 |
+| recommender.py | backend/app/services/ | 推荐服务 | ✅ 已实现 |
 | schemas.py | backend/app/models/ | Pydantic模型 | ✅ 已实现 |
 | 后端接口测试 | tests/backend/ | API测试 | ✅ 已完成 (12/12) |
-| requirements.txt | backend/ | 依赖清单 | ⬜ 待创建 |
+| requirements.txt | 根目录 | 依赖清单 | ✅ 已创建 |
 
 ### 前端层文件
+
 
 | 文件 | 路径 | 作用 | 状态 |
 |------|------|------|------|
@@ -347,19 +359,7 @@ JDY/                                    # 项目根目录
 | Comparison.vue | frontend/src/views/ | 算法对比 | ⬜ 待实现 |
 | MapView.vue | frontend/src/components/ | 地图组件 | ⬜ 待实现 |
 
-### 数据层文件
-
-| 文件 | 路径 | 作用 | 状态 |
-|------|------|------|------|
-| station_generator.py | simulation/ | 站点生成器 | ⬜ 待实现 |
-| vehicle_generator.py | simulation/ | 车辆生成器 | ⬜ 待实现 |
-| traffic_generator.py | simulation/ | 路况生成器 | ⬜ 待实现 |
-| grid_generator.py | simulation/ | 电网生成器 | ⬜ 待实现 |
-| stations_beijing.json | data/raw/ | 站点数据 | ⬜ 待生成 |
-| vehicle_profiles.json | data/raw/ | 车辆画像 | ⬜ 待生成 |
-
-### 构建工具
-
+### 前端层文件
 | 工具 | 路径 | 说明 |
 |------|------|------|
 | Python | 系统PATH | Python 3.8+ |

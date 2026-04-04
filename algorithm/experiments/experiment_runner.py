@@ -8,6 +8,7 @@ from algorithm.comparison.nearest_first import recommend_nearest
 from algorithm.comparison.cheapest_first import recommend_cheapest
 from algorithm.comparison.weighted_score import recommend_weighted
 from algorithm.core.nsga3_optimizer import NSGA3Optimizer
+from algorithm.core.nsga2_optimizer import NSGA2Optimizer
 from algorithm.core.objectives import evaluate_recommendation
 from algorithm.evaluation.metrics import calculate_hypervolume
 
@@ -41,6 +42,22 @@ class ExperimentRunner:
             "solutions": nsga3_solutions,
             "pareto_front": nsga3_front.tolist(),
             "metrics": self._calculate_algorithm_metrics(nsga3_solutions, nsga3_front)
+        }
+
+        # Run NSGA-II on first user
+        nsga2_optimizer = NSGA2Optimizer(
+            n_variables=len(self.stations),
+            n_objectives=3,
+            pop_size=10,
+            n_generations=n_generations
+        )
+        nsga2_solutions = nsga2_optimizer.optimize(user, self.stations, self.grid, self.time_slot)
+        nsga2_front = np.array([s["objectives"] for s in nsga2_solutions])
+
+        results["nsga2"] = {
+            "solutions": nsga2_solutions,
+            "pareto_front": nsga2_front.tolist(),
+            "metrics": self._calculate_algorithm_metrics(nsga2_solutions, nsga2_front)
         }
 
         # Run nearest first

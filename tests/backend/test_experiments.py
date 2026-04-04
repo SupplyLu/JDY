@@ -18,6 +18,11 @@ async def test_get_experiments_returns_comparison():
     assert response.status_code == 200
     data = response.json()
     assert "algorithms" in data
+    assert "nsga3" in data["algorithms"]
+    assert "nsga2" in data["algorithms"]
+    assert "nearest" in data["algorithms"]
+    assert "cheapest" in data["algorithms"]
+    assert "weighted" in data["algorithms"]
 
 
 @pytest.mark.asyncio
