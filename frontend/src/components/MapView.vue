@@ -25,11 +25,25 @@ const initMap = () => {
   // 初始化地图，使用北京中心作为默认位置
   map.value = L.map(mapContainer.value).setView([39.9042, 116.4074], 12)
 
-  // 添加地图图层
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors',
+  // 默认使用高德瓦片
+  const amapUrl = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
+  const osmUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+  const tileLayer = L.tileLayer(amapUrl, {
+    subdomains: ['1', '2', '3', '4'],
+    attribution: '© 高德地图',
     maxZoom: 19
-  }).addTo(map.value)
+  })
+
+  // 降级逻辑：高德瓦片加载失败，切换回 OSM
+  tileLayer.on('tileerror', () => {
+    console.warn('高德地图瓦片加载失败，降级使用 OpenStreetMap')
+    tileLayer.setUrl(osmUrl)
+    tileLayer.options.attribution = '© OpenStreetMap contributors'
+    tileLayer.options.subdomains = 'abc'
+  })
+
+  tileLayer.addTo(map.value)
 }
 
 const clearMarkers = () => {

@@ -1,7 +1,7 @@
 # JDY开发手册
 
 > 基于多源影响因数的充电站推荐系统研究与实现
-> 作者: JDY | 最后更新: 2026-04-04
+> 作者: JDY | 最后更新: 2026-04-06
 
 ---
 
@@ -9,11 +9,17 @@
 
 1. [依赖库清单](#1-依赖库清单)
 2. [开发日志](#2-开发日志)
+   - [当前业务状态快照](#当前业务状态快照)
 3. [目录索引](#3-目录索引)
+   - [关键组件位置](#关键组件位置)
+   - [布局文件](#布局文件)
 4. [改动纪律](#4-改动纪律)
 5. [UI布局说明](#5-ui布局说明)
 6. [业务逻辑关联图](#6-业务逻辑关联图)
+   - [数据流](#数据流)
+   - [关键依赖](#关键依赖)
 7. [工程文件清单](#7-工程文件清单)
+   - [快速启动](#快速启动从零运行完整系统)
 8. [手册维护规则](#8-手册维护规则)
 
 ---
@@ -36,11 +42,17 @@
 
 | 库名 | 版本 | 官方URL | 接口类型 | 使用部分 | 移除可能 | 推荐保留 | 环境要求 | 工程作用 | 示例代码 |
 |------|------|---------|---------|---------|---------|---------|---------|---------|---------|
-| vue | ^3.3.0 | https://vuejs.org | npm包 | 组件/响应式/路由 | 不可移除 | - | Node 16+ | 前端框架 | `import { ref } from 'vue'` |
-| vue-router | ^4.2.0 | https://router.vuejs.org | npm包 | 页面路由 | 不可移除 | - | Node 16+ | 单页应用路由 | `import { createRouter } from 'vue-router'` |
-| leaflet | ^1.9.0 | https://leafletjs.com | npm包 | 地图渲染/交互 | 不可移除 | - | Node 16+ | 地图可视化 | `import L from 'leaflet'` |
+| vue | ^3.3.4 | https://vuejs.org | npm包 | 组件/响应式/组合式 API | 不可移除 | - | Node 16+ | 前端框架 | `import { ref } from 'vue'` |
+| vue-router | ^4.2.4 | https://router.vuejs.org | npm包 | 页面路由 | 不可移除 | - | Node 16+ | 单页应用路由 | `import { createRouter } from 'vue-router'` |
+| pinia | ^2.1.6 | https://pinia.vuejs.org | npm包 | 状态管理 store | 不可移除 | - | Node 16+ | 推荐/实验状态管理 | `defineStore('recommendation', ...)` |
+| element-plus | ^2.3.9 | https://element-plus.org | npm包 | 表单/表格/布局/消息提示 | 不可移除 | - | Node 16+ | 前端 UI 组件库 | `<el-form><el-button /></el-form>` |
+| @element-plus/icons-vue | ^2.1.0 | https://element-plus.org | npm包 | 页面图标组件 | 可移除(若不用图标) | 保留 | Node 16+ | UI 图标支持 | `import { Location } from '@element-plus/icons-vue'` |
+| leaflet | ^1.9.4 | https://leafletjs.com | npm包 | 地图渲染/交互 | 不可移除 | - | Node 16+ | 地图可视化 | `import L from 'leaflet'` |
 | axios | ^1.4.0 | https://axios-http.com | npm包 | HTTP请求 | 不可移除 | - | Node 16+ | API调用 | `import axios from 'axios'` |
-| chart.js | ^4.3.0 | https://www.chartjs.org | npm包 | 图表绘制 | 不可移除 | - | Node 16+ | 算法对比图表 | `import { Chart } from 'chart.js'` |
+| chart.js | ^4.3.3 | https://www.chartjs.org | npm包 | 图表绘制 | 不可移除 | - | Node 16+ | 算法对比图表 | `import { Chart } from 'chart.js'` |
+| vite | ^4.4.5 | https://vite.dev | npm包 | 前端开发服务器/构建 | 不可移除 | - | Node 16+ | 前端构建工具 | `vite build` |
+| @vitejs/plugin-vue | ^4.2.3 | https://vite.dev/plugins/ | npm包 | Vue SFC 构建支持 | 不可移除 | - | Node 16+ | Vue 文件编译 | `plugins: [vue()]` |
+| vitest | ^0.34.6 | https://vitest.dev | npm包 | 前端测试运行器 | 可移除(若不测试) | 保留 | Node 16+ | 前端契约测试 | `npx vitest run src/tests/contracts.test.js` |
 
 ### 算法/数据依赖
 
@@ -52,6 +64,63 @@
 ---
 
 ## 2. 开发日志
+
+### [v0.2.0] - 2026-04-05
+
+#### 已完成
+- [x] 初始化 `frontend/` Vite + Vue 3 工程入口（`package.json`, `vite.config.js`, `index.html`, `src/main.js`, `src/App.vue`）
+- [x] 建立前端 API/状态/契约层（`frontend/src/api/*`, `frontend/src/stores/*`, `frontend/src/utils/contracts.js`）
+- [x] 实现首页推荐链路（`Home.vue`, `QueryForm.vue`, `MapView.vue`, `RecommendationList.vue`）
+- [x] 实现推荐详情链路（`Recommendation.vue`, `StationDetail.vue`, `FeedbackForm.vue`）
+- [x] 实现算法对比与实验页面（`Comparison.vue`, `Experiments.vue`, `MetricsChart.vue`）
+- [x] 新增前端契约测试 `frontend/src/tests/contracts.test.js`
+- [x] 补充前端构建入口 `frontend/index.html`，`npm run build` 通过
+- [x] 新增后端导入回归测试 `tests/backend/test_imports.py`
+- [x] 修复 `backend/app/*` 包导入路径，支持从项目根目录启动 FastAPI
+- [x] 验证后端 `/health` 与 `/api/v1/recommend` 接口可用
+- [x] 统一 experiments 数据契约：`metrics.hv` 重命名为 `metrics.hv_mean`，`pareto_front` 改为对象数组（含 `system_cost`, `user_satisfaction`, `accessibility_rate`），空响应补全 `nsga2`
+- [x] 修复反馈接口兼容性：`FeedbackRequest.user_id` 默认值为 `user_temp`，适配前端无 `user_id` 场景
+- [x] 前端契约适配器同步更新：`adaptExperimentResponse()` 使用 `ALGORITHM_OPTIONS` 映射标签，`Comparison.vue` 移除 Pareto 字段 fallback 逻辑
+- [x] 全量测试回归通过：后端 35/35 通过，前端构建通过
+- [x] **高德地图接入**（2026-04-06）：新增 `frontend/src/api/amap.js` 封装地理编码，修改 `MapView.vue` 使用高德瓦片并降级到 OSM，修改 `QueryForm.vue` 增加地址搜索功能，新增 `frontend/.env` 配置高德 Key
+- [x] 联调回归修复：`FeedbackForm.vue` 补齐 `user_id`，`QueryForm.vue` 时间段枚举对齐后端（peak/flat/valley），电量单位修正为百分比
+
+#### 进行中
+- [ ] 前端页面联调后的交互细节打磨
+- [ ] 对比实验可视化细节优化
+
+#### 待办
+- [ ] 答辩PPT材料准备
+
+#### 备注
+- 前端路由当前直接定义在 `frontend/src/main.js`
+- 后端统一从项目根目录启动：`python -m uvicorn backend.app.main:app --reload`
+- 当前已形成可演示闭环：首页查询 → 推荐结果 → 详情反馈 → 算法对比/实验页
+
+#### 当前业务状态快照 (2026-04-06 高德接入与联调完成)
+- **当前阶段**: 高德地图接入已落地（瓦片 + 地址搜索 + 降级），端到端联调已回归通过，系统具备完整演示能力。
+- **当前可运行链路**:
+  1. `frontend/src/views/Home.vue` 提交查询参数（支持地址搜索自动转坐标）
+  2. `frontend/src/api/recommendation.js` 调用 `/api/v1/recommend`
+  3. `frontend/src/stores/recommendation.js` 经 `frontend/src/utils/contracts.js` 适配数据
+  4. `MapView.vue` 使用高德瓦片（失败自动降级 OSM）与 `RecommendationList.vue` 同步展示推荐结果
+  5. `Recommendation.vue` 展示站点详情并提交反馈（支持缺省 `user_id`）
+  6. `Comparison.vue` / `Experiments.vue` 调用 `/api/v1/experiments` 展示算法对比（HV、Pareto 图表正常）
+- **当前已落地能力**:
+  - 前端 4 个页面与 6 个核心组件已落地
+  - 高德地图瓦片接入与降级策略已生效
+  - 地址搜索功能已集成（`QueryForm.vue` 地址输入框 + `amap.js` 地理编码）
+  - 前端契约测试通过：`cd frontend && npx vitest run src/tests/contracts.test.js`
+  - 前端生产构建通过：`cd frontend && npm run build`
+  - 后端全量测试通过：`python -m pytest tests/ tests/backend/ tests/algorithm/ -q` (35/35)
+  - FastAPI 已可从项目根目录稳定启动
+- **当前主要风险/待评审项**:
+  - 反馈接口仍为 mock 实现（未持久化到数据库）
+  - 实验页部分参数为静态文案（未与真实实验运行绑定）
+  - 缺少浏览器级端到端自动化测试
+- **下一步重点**:
+  1. 可视化细节优化（对比页图表、实验页摘要）
+  2. 输出答辩演示场景与展示素材
 
 ### [v0.1.0] - 2026-04-04
 
@@ -216,32 +285,42 @@ JDY/                                    # 项目根目录
 
 | 页面 | 路径 | 功能说明 | 关键组件 |
 |------|------|---------|---------|
-| 首页/地图页 | `/` | 输入起点终点电量，显示地图推荐 | MapView.vue, StationCard.vue |
-| 推荐详情页 | `/recommendation/:id` | 显示推荐方案对比指标 | MetricsChart.vue |
-| 算法对比页 | `/comparison` | NSGA-III vs 基线算法图表对比 | MetricsChart.vue (多组) |
-| 实验记录页 | `/experiments` | 历次实验参数与结果 | 表格+图表组合 |
+| 首页/地图页 | `/` | 输入车辆状态，显示地图推荐、推荐列表与导航入口 | QueryForm.vue, MapView.vue, RecommendationList.vue |
+| 推荐详情页 | `/recommendation/:id` | 显示站点详情并提交用户反馈 | StationDetail.vue, FeedbackForm.vue |
+| 算法对比页 | `/comparison` | NSGA-III / NSGA-II / 基线算法图表对比 | MetricsChart.vue |
+| 实验记录页 | `/experiments` | 展示实验参数、结果排序与最佳算法摘要 | MetricsChart.vue, 表格组件 |
 
 ### 关键组件位置
 
 - **地图容器**: `frontend/src/components/MapView.vue`
-  - 使用Leaflet渲染
-  - 显示充电站标记、推荐路径
-  - 交互：点击站点显示详情卡片
+  - 使用 Leaflet 渲染
+  - 默认加载高德在线瓦片，瓦片异常时自动降级到 OpenStreetMap
+  - 显示推荐站点标记
+  - 交互：点击 marker 跳转详情页
 
-- **站点卡片**: `frontend/src/components/StationCard.vue`
-  - 显示站点名称、价格、排队情况
-  - 推荐评分展示
-  - 点击跳转详情
+- **查询表单**: `frontend/src/components/QueryForm.vue`
+  - 输入起点/终点地址或经纬度、电量、算法等参数
+  - 通过 `frontend/src/api/amap.js` 调用高德地理编码接口，将地址自动转换为经纬度
+  - 提交后触发推荐请求
+
+- **地图服务**: `frontend/src/api/amap.js`
+  - 封装高德地理编码 / 逆地理编码 REST API
+  - 在 Key 缺失、接口失败、未命中地址时提供降级提示，不阻断主业务链路
+
+- **推荐列表**: `frontend/src/components/RecommendationList.vue`
+  - 展示推荐结果排名、成本、满意度、可达率
+  - 点击跳转详情页
 
 - **指标图表**: `frontend/src/components/MetricsChart.vue`
-  - 使用Chart.js
-  - 支持：收敛曲线、Pareto前沿、对比柱状图
+  - 使用 Chart.js
+  - 支持：Pareto 前沿散点图、对比柱状图、折线图
 
 ### 布局文件
 
 - 主布局: `frontend/src/App.vue`
-- 路由配置: `frontend/src/router/index.js` (待创建)
-- 全局样式: `frontend/src/assets/main.css` (待创建)
+- 路由定义: `frontend/src/main.js`
+- 页面入口: `frontend/index.html`
+- 构建配置: `frontend/vite.config.js`
 
 ---
 
@@ -266,19 +345,24 @@ JDY/                                    # 项目根目录
   └── evaluation/metrics.py ────→ HV/GD/IGD评估
                               ↓
 前端展示层 (frontend/)
-  ├── views/Home.vue ───────────→ 地图+输入
-  ├── views/Recommendation.vue ─→ 推荐详情
-  ├── views/Comparison.vue ─────→ 算法对比
-  └── views/Experiments.vue ────→ 实验记录
+  ├── views/Home.vue ───────────→ 查询参数 + 地图 + 推荐列表
+  ├── components/QueryForm.vue ─→ 地址搜索 / 坐标输入 / 推荐请求
+  ├── api/amap.js ──────────────→ 高德地理编码 / 逆地理编码 / 降级提示
+  ├── frontend/.env ────────────→ 高德 Key / Security Code 配置入口
+  ├── components/MapView.vue ───→ 高德瓦片 + OSM 降级 + 推荐站点标记
+  ├── views/Recommendation.vue ─→ 站点详情 + 用户反馈
+  ├── views/Comparison.vue ─────→ 算法对比图表
+  └── views/Experiments.vue ────→ 实验参数与结果摘要
 ```
 
 ### 数据流
 
-1. **用户请求**: 输入起点、终点、当前电量
-2. **数据融合**: 后端调用vehicle/station/traffic/grid数据
-3. **算法计算**: NSGA-III求解Pareto最优解集
-4. **结果返回**: JSON格式推荐列表
-5. **前端展示**: 地图标记 + 指标图表
+1. **用户请求**: 首页输入起点、终点、电量、时间偏好、价格敏感度与算法
+2. **前端适配**: `stores/recommendation.js` 调用 API，`utils/contracts.js` 统一转换字段
+3. **数据融合**: 后端调用 vehicle/station/traffic/grid 数据
+4. **算法计算**: NSGA-III / NSGA-II / 基线算法输出推荐列表
+5. **结果返回**: JSON 格式推荐结果与实验对比结果
+6. **前端展示**: 地图标记、推荐列表、详情页、图表页
 
 ### 关键依赖
 
@@ -300,6 +384,7 @@ JDY/                                    # 项目根目录
 | architecture.md | docs/ | 系统架构 | ✅ 已创建 |
 | design-notes.md | docs/ | 设计决策 | ✅ 已创建 |
 | 6个设计文档 | docs/设计思路/ | 详细设计 | 🔄 待填充 |
+| 高德API.txt | 根目录 | 高德地图 key / securityJsCode / 接入示例 | ✅ 已提供 |
 | station_generator.py | simulation/ | 充电站数据生成器 | ✅ 已实现 |
 | vehicle_generator.py | simulation/ | 车辆画像生成器 | ✅ 已实现 |
 | traffic_generator.py | simulation/ | 路况数据生成器 | ✅ 已实现 |
@@ -312,7 +397,7 @@ JDY/                                    # 项目根目录
 | 文件 | 路径 | 作用 | 状态 |
 |------|------|------|------|
 | nsga3_optimizer.py | algorithm/core/ | NSGA-III核心 | ✅ 已实现 |
-| nsga2_optimizer.py | algorithm/core/ | NSGA-II对比 | ⬜ 待实现 |
+| nsga2_optimizer.py | algorithm/core/ | NSGA-II对比 | ✅ 已实现 |
 | objectives.py | algorithm/core/ | 目标函数 | ✅ 已实现 |
 | nearest_first.py | algorithm/comparison/ | 最近优先基线 | ✅ 已实现 |
 | cheapest_first.py | algorithm/comparison/ | 最低价基线 | ✅ 已实现 |
@@ -344,7 +429,7 @@ JDY/                                    # 项目根目录
 | data_fusion.py | backend/app/services/ | 数据融合 | ✅ 已实现 |
 | recommender.py | backend/app/services/ | 推荐服务 | ✅ 已实现 |
 | schemas.py | backend/app/models/ | Pydantic模型 | ✅ 已实现 |
-| 后端接口测试 | tests/backend/ | API测试 | ✅ 已完成 (12/12) |
+| 后端接口测试 | tests/backend/ | API测试 | ✅ 已完成 (35/35) |
 | requirements.txt | 根目录 | 依赖清单 | ✅ 已创建 |
 
 ### 前端层文件
@@ -352,14 +437,30 @@ JDY/                                    # 项目根目录
 
 | 文件 | 路径 | 作用 | 状态 |
 |------|------|------|------|
-| package.json | frontend/ | npm配置 | ⬜ 待创建 |
-| App.vue | frontend/src/ | 根组件 | ⬜ 待实现 |
-| Home.vue | frontend/src/views/ | 首页 | ⬜ 待实现 |
-| Recommendation.vue | frontend/src/views/ | 推荐详情 | ⬜ 待实现 |
-| Comparison.vue | frontend/src/views/ | 算法对比 | ⬜ 待实现 |
-| MapView.vue | frontend/src/components/ | 地图组件 | ⬜ 待实现 |
+| package.json | frontend/ | npm配置 | ✅ 已实现 |
+| vite.config.js | frontend/ | 构建配置 | ✅ 已实现 |
+| index.html | frontend/ | 页面入口 | ✅ 已实现 |
+| main.js | frontend/src/ | Vue入口 | ✅ 已实现 |
+| App.vue | frontend/src/ | 根组件 | ✅ 已实现 |
+| http.js | frontend/src/api/ | API封装 | ✅ 已实现 |
+| amap.js | frontend/src/api/ | 高德地理编码与降级封装 | ✅ 已实现 |
+| contracts.js | frontend/src/utils/ | 数据适配 | ✅ 已实现 |
+| recommendation.js | frontend/src/stores/ | 推荐状态 | ✅ 已实现 |
+| experiments.js | frontend/src/stores/ | 实验状态 | ✅ 已实现 |
+| contracts.test.js | frontend/src/tests/ | 契约测试 | ✅ 已完成 |
+| Home.vue | frontend/src/views/ | 首页 | ✅ 已实现 |
+| Recommendation.vue | frontend/src/views/ | 推荐详情 | ✅ 已实现 |
+| Comparison.vue | frontend/src/views/ | 算法对比 | ✅ 已实现 |
+| Experiments.vue | frontend/src/views/ | 实验记录 | ✅ 已实现 |
+| MapView.vue | frontend/src/components/ | 地图组件 | ✅ 已实现 |
+| QueryForm.vue | frontend/src/components/ | 表单组件 | ✅ 已实现 |
+| RecommendationList.vue | frontend/src/components/ | 列表组件 | ✅ 已实现 |
+| MetricsChart.vue | frontend/src/components/ | 图表组件 | ✅ 已实现 |
+| StationDetail.vue | frontend/src/components/ | 详情组件 | ✅ 已实现 |
+| FeedbackForm.vue | frontend/src/components/ | 反馈组件 | ✅ 已实现 |
 
-### 前端层文件
+### 环境工具与运行命令
+
 | 工具 | 路径 | 说明 |
 |------|------|------|
 | Python | 系统PATH | Python 3.8+ |
@@ -367,6 +468,35 @@ JDY/                                    # 项目根目录
 | Node.js | 系统PATH | Node 16+ |
 | npm | Node内置 | 前端依赖 |
 | Git | 系统PATH | 版本控制 |
+| 启动后端 | 项目根目录 | `python -m uvicorn backend.app.main:app --reload` |
+| 启动前端 | frontend/ | `npm run dev` |
+| 前端构建 | frontend/ | `npm run build` |
+| 前端测试 | frontend/ | `npx vitest run src/tests/contracts.test.js` |
+| 后端导入回归测试 | 项目根目录 | `python -m pytest tests/backend/test_imports.py -q` |
+
+### 快速启动（从零运行完整系统）
+
+```bash
+# 1. 安装 Python 依赖（项目根目录）
+pip install -r requirements.txt
+
+# 2. 安装前端依赖
+cd frontend && npm install
+
+# 3. 配置高德地图 Key（参见根目录 高德API.txt）
+#    在 frontend/.env 文件中填入以下内容（文件已存在可跳过）：
+#    VITE_AMAP_KEY=<从高德API.txt复制>
+#    VITE_AMAP_SECURITY_CODE=<从高德API.txt复制>
+#    说明：缺少此配置时地址搜索功能不可用，但坐标手动输入与地图展示仍正常。
+
+# 4. 启动后端（项目根目录，另开一个终端）
+python -m uvicorn backend.app.main:app --reload
+# 后端默认监听：http://localhost:8000
+
+# 5. 启动前端（frontend/ 目录，另开一个终端）
+cd frontend && npm run dev
+# 前端默认监听：http://localhost:5173
+```
 
 ---
 
@@ -403,6 +533,6 @@ JDY/                                    # 项目根目录
 
 ---
 
-**手册版本**: v0.1.0
-**最后更新**: 2026-04-04
+**手册版本**: v0.2.1
+**最后更新**: 2026-04-06
 **维护者**: JDY

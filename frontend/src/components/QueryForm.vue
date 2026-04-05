@@ -8,6 +8,34 @@
     label-position="top"
   >
     <el-row :gutter="20">
+      <el-col :span="24">
+        <el-form-item label="起点地址搜索">
+          <el-input v-model="searchOrigin" placeholder="输入起点地址，如北京南站">
+            <template #append>
+              <el-button :loading="geocodingOrigin" @click="handleSearchOrigin">
+                <el-icon><Search /></el-icon>
+              </el-button>
+            </template>
+          </el-input>
+        </el-form-item>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="20">
+      <el-col :span="24">
+        <el-form-item label="终点地址搜索">
+          <el-input v-model="searchDestination" placeholder="输入终点地址，如北京西站">
+            <template #append>
+              <el-button :loading="geocodingDestination" @click="handleSearchDestination">
+                <el-icon><Search /></el-icon>
+              </el-button>
+            </template>
+          </el-input>
+        </el-form-item>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="20">
       <el-col :span="12">
         <el-form-item label="起点纬度" prop="origin_latitude">
           <el-input-number v-model="form.origin_latitude" :precision="4" :step="0.0001" style="width: 100%" />
@@ -35,8 +63,8 @@
 
     <el-row :gutter="20">
       <el-col :span="12">
-        <el-form-item label="当前电量 (kWh)" prop="battery_level">
-          <el-input-number v-model="form.battery_level" :min="0" :max="form.battery_capacity" style="width: 100%" />
+        <el-form-item label="当前电量 (%)" prop="battery_level">
+          <el-input-number v-model="form.battery_level" :min="0" :max="100" style="width: 100%" />
         </el-form-item>
       </el-col>
       <el-col :span="12">
@@ -53,8 +81,8 @@
     <el-form-item label="时间偏好" prop="time_preference">
       <el-select v-model="form.time_preference" placeholder="选择时间段" style="width: 100%">
         <el-option label="高峰时段" value="peak" />
-        <el-option label="平时段" value="normal" />
-        <el-option label="低谷时段" value="offpeak" />
+        <el-option label="平时段" value="flat" />
+        <el-option label="低谷时段" value="valley" />
       </el-select>
     </el-form-item>
 
@@ -84,6 +112,8 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { ALGORITHM_OPTIONS, DEFAULT_QUERY } from '../utils/contracts'
+import { geocode } from '../api/amap'
+import { Search } from '@element-plus/icons-vue'
 
 const props = defineProps({
   loading: Boolean,
@@ -96,6 +126,34 @@ const props = defineProps({
 const emit = defineEmits(['submit'])
 const formRef = ref(null)
 const form = reactive({ ...props.initialValues })
+
+// 地址搜索状态
+const searchOrigin = ref('')
+const searchDestination = ref('')
+const geocodingOrigin = ref(false)
+const geocodingDestination = ref(false)
+
+const handleSearchOrigin = async () => {
+  if (!searchOrigin.value.trim()) return
+  geocodingOrigin.value = true
+  const result = await geocode(searchOrigin.value.trim())
+  geocodingOrigin.value = false
+  if (result) {
+    form.origin_longitude = result.longitude
+    form.origin_latitude = result.latitude
+  }
+}
+
+const handleSearchDestination = async () => {
+  if (!searchDestination.value.trim()) return
+  geocodingDestination.value = true
+  const result = await geocode(searchDestination.value.trim())
+  geocodingDestination.value = false
+  if (result) {
+    form.destination_longitude = result.longitude
+    form.destination_latitude = result.latitude
+  }
+}
 
 const rules = {
   origin_latitude: [{ required: true, message: '请输入起点纬度', trigger: 'blur' }],
