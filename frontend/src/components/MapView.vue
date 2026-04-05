@@ -36,10 +36,13 @@ const initMap = () => {
   })
 
   // 降级逻辑：高德瓦片加载失败，切换回 OSM
-  tileLayer.on('tileerror', () => {
+  tileLayer.once('tileerror', () => {
     console.warn('高德地图瓦片加载失败，降级使用 OpenStreetMap')
+    if (map.value && map.value.attributionControl) {
+      map.value.attributionControl.removeAttribution('© 高德地图')
+      map.value.attributionControl.addAttribution('© OpenStreetMap contributors')
+    }
     tileLayer.setUrl(osmUrl)
-    tileLayer.options.attribution = '© OpenStreetMap contributors'
     tileLayer.options.subdomains = 'abc'
   })
 

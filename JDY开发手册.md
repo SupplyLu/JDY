@@ -484,7 +484,7 @@ pip install -r requirements.txt
 cd frontend && npm install
 
 # 3. 配置高德地图 Key（参见根目录 高德API.txt）
-#    在 frontend/.env 文件中填入以下内容（文件已存在可跳过）：
+#    在 frontend/ 目录下新建 .env 文件并填入以下内容：
 #    VITE_AMAP_KEY=<从高德API.txt复制>
 #    VITE_AMAP_SECURITY_CODE=<从高德API.txt复制>
 #    说明：缺少此配置时地址搜索功能不可用，但坐标手动输入与地图展示仍正常。
