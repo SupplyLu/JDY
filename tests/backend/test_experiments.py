@@ -89,9 +89,25 @@ async def test_run_experiment_async():
         # Start
         start_res = await client.post("/api/v1/experiments/run", json={"generations": 10, "station_limit": 10})
         assert start_res.status_code == 200
-        task_id = start_res.json()["task_id"]
+        body = start_res.json()
+        assert "task_id" in body
+        assert body["status"] == "started"
+        task_id = body["task_id"]
 
-        # Check status
+        # Check status structure
         status_res = await client.get(f"/api/v1/experiments/status/{task_id}")
         assert status_res.status_code == 200
-        assert status_res.json()["status"] in ["running", "completed"]
+        status_body = status_res.json()
+        assert status_body["status"] in ["running", "completed"]
+        assert status_body["task_id"] == task_id
+        assert "progress" in status_body
+        assert "total_generations" in status_body
+        assert status_body["total_generations"] == 10
+
+
+@pytest.mark.asyncio
+async def test_experiment_status_unknown_task():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        status_res = await client.get("/api/v1/experiments/status/nonexistent-id")
+        assert status_res.status_code == 404

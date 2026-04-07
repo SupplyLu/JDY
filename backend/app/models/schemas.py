@@ -49,5 +49,4 @@ class ExperimentConfig(BaseModel):
     """Configuration for running an experiment."""
     generations: int = Field(50, ge=10, le=500)
     station_limit: int = Field(50, ge=10, le=500)
-    algorithms: List[str] = Field(default=["nsga3", "nsga2", "nearest", "cheapest", "weighted"])
     time_slot: str = Field(default="peak")
