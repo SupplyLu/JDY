@@ -80,3 +80,18 @@ async def test_post_feedback_uses_default_user_when_missing():
     data = response.json()
     assert data["status"] == "success"
     assert data["recorded"]["user_id"] == "user_temp"
+
+
+@pytest.mark.asyncio
+async def test_run_experiment_async():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Start
+        start_res = await client.post("/api/v1/experiments/run", json={"generations": 10, "station_limit": 10})
+        assert start_res.status_code == 200
+        task_id = start_res.json()["task_id"]
+
+        # Check status
+        status_res = await client.get(f"/api/v1/experiments/status/{task_id}")
+        assert status_res.status_code == 200
+        assert status_res.json()["status"] in ["running", "completed"]
