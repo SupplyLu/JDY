@@ -48,6 +48,30 @@ async def test_get_experiments_with_limit():
 
 
 @pytest.mark.asyncio
+async def test_get_experiments_with_generations():
+    """Test that generations parameter controls NSGA iteration history length."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/experiments?generations=3")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["algorithms"]["nsga3"]["iteration_history"]) == 3
+    assert len(data["algorithms"]["nsga2"]["iteration_history"]) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("generations", [0, 101])
+async def test_get_experiments_rejects_out_of_range_generations(generations):
+    """Test that generations outside 1-100 are rejected."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get(f"/api/v1/experiments?generations={generations}")
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_post_feedback_records_user_choice():
     """Test that POST /feedback records user feedback."""
     feedback_data = {

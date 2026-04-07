@@ -14,7 +14,10 @@ router = APIRouter()
 
 
 @router.get("/experiments")
-async def run_experiments(limit: int = Query(50, description="Limit number of stations to speed up testing")):
+async def run_experiments(
+    limit: int = Query(50, description="Limit number of stations to speed up testing"),
+    generations: int = Query(5, ge=1, le=100, description="Number of generations for NSGA experiments"),
+):
     """Run baseline vs NSGA-III comparison experiments and return results."""
     stations = data_service.get_all_stations()[:limit]
     users = data_service.vehicles[:1] if data_service.vehicles else [{"origin_latitude": 39.9, "origin_longitude": 116.4, "battery_level": 30, "expected_charge_ratio": 0.5}]
@@ -25,7 +28,7 @@ async def run_experiments(limit: int = Query(50, description="Limit number of st
 
     runner = ExperimentRunner(stations, users, grid, "peak")
     # For API response, run fewer generations so it doesn't time out
-    results = runner.run_comparison(n_generations=5)
+    results = runner.run_comparison(n_generations=generations)
 
     return {"algorithms": results}
 
