@@ -86,10 +86,10 @@
 - [x] 联调回归修复：`FeedbackForm.vue` 补齐 `user_id`，`QueryForm.vue` 时间段枚举对齐后端（peak/flat/valley），电量单位修正为百分比
 - [x] **反馈持久化与实验记录历史化方案定稿**（2026-04-06）：已完成 SQLite 持久化与实验结果历史化的设计与实施拆解，明确按“SQLite 基础设施 → 反馈持久化 → 实验结果历史化与手动重算 → 前端实验页真实参数对接”的顺序推进。
 - [x] **仓库基线同步与提交边界收敛**（2026-04-07）：补充 `.gitignore` 忽略规则，明确排除 `.claude/` worktree 痕迹、`高德API.txt` 敏感凭据与 `test_db.py` 临时脚本；保留 `tasks/` 任务拆分文档进入版本管理，作为并行 CLI 开发的任务入口。
+- [x] **项目级 `.worktrees/` 并行开发框架初始化**（2026-04-07）：新增项目本地 `.worktrees/` 规范并写入 `.gitignore`，创建 3 个标准 worktree：`task/algorithm-visualization`、`task/realtime-experiment`、`task/multi-city-data`；每个 worktree 均完成后端导入测试与前端契约测试基线验证。
 
 #### 进行中
 - [ ] 后端持久化代码的实际编码落地
-- [ ] 仓库标准化初始化（`.worktrees/`、分支/worktree 策略、并行开发基线）
 - [ ] 前端页面联调后的交互细节打磨
 - [ ] 对比实验可视化细节优化
 
@@ -244,7 +244,12 @@ JDY/                                    # 项目根目录
 │       └── api/                        # API调用
 ├── simulation/                         # 数据模拟器
 ├── tests/                              # 测试代码
-└── scripts/                            # 工具脚本
+├── scripts/                            # 工具脚本
+├── tasks/                              # 并行任务拆分文档
+│   ├── task-01-algorithm-visualization.txt
+│   ├── task-02-realtime-experiment.txt
+│   └── task-03-multi-city-data.txt
+└── .worktrees/                         # Git worktree 并行开发（已 gitignore）
 ```
 
 ---
@@ -252,6 +257,15 @@ JDY/                                    # 项目根目录
 ## 4. 改动纪律
 
 **铁律：只改指定业务部分。无兼容/逻辑问题绝不变更其他业务。**
+
+### 并行开发与 Git Worktree 规范
+
+为支持多个 CLI Agent 或多任务并行推进，本项目采用项目级 Git Worktree 框架：
+
+1. **唯一隔离目录**：所有并行开发必须通过 `git worktree add` 创建在项目根目录的 `.worktrees/` 下。
+2. **禁止脏切分支**：永远不要在脏的 `master` 上做 `checkout`。新任务必须分配到独立的分支和独立的 worktree 中。
+3. **工作区基线验证**：任何子 worktree 创建后，在开始编写业务代码前，必须执行[最小回归矩阵](#最小回归矩阵)（尤其是前后端框架导入与契约测试），确保基线健康。
+4. **绝对物理隔离**：由于每个 worktree 都有独立的 `node_modules`，需在各自 worktree 的 `frontend/` 目录中独立执行 `npm install`。
 
 ### 规则
 
@@ -336,6 +350,14 @@ JDY/                                    # 项目根目录
 | 改反馈持久化 | `backend/app/routers/experiments.py` | `backend/app/services/db.py`, `backend/app/services/feedback_repository.py`, `backend/app/models/schemas.py`, `tests/backend/test_experiments.py` | `python -m pytest tests/backend/test_experiments.py -q` |
 | 改实验页展示 | `frontend/src/views/Experiments.vue` | `frontend/src/stores/experiments.js`, `frontend/src/api/experiments.js`, `frontend/src/utils/contracts.js`, `frontend/src/tests/contracts.test.js` | `cd frontend && npx vitest run src/tests/contracts.test.js` |
 | 改地图/地址搜索 | `frontend/src/components/QueryForm.vue` | `frontend/src/components/MapView.vue`, `frontend/src/api/amap.js` | `cd frontend && npm run build` |
+
+### 当前并行任务 worktree 映射
+
+| 任务文档 | 分支 | worktree 路径 |
+|------|------|------|
+| `tasks/task-01-algorithm-visualization.txt` | `task/algorithm-visualization` | `.worktrees/task-01-algorithm-visualization` |
+| `tasks/task-02-realtime-experiment.txt` | `task/realtime-experiment` | `.worktrees/task-02-realtime-experiment` |
+| `tasks/task-03-multi-city-data.txt` | `task/multi-city-data` | `.worktrees/task-03-multi-city-data` |
 
 ---
 
