@@ -27,7 +27,7 @@ class ExperimentRunner:
     def _format_pareto_front(self, front: np.ndarray) -> List[Dict[str, float]]:
         return format_front_points(front)
 
-    def run_comparison(self, n_generations: int = 10) -> Dict[str, Any]:
+    def run_comparison(self, n_generations: int = 10, progress_callback=None) -> Dict[str, Any]:
         """Execute all algorithms and compute comparison metrics."""
         results = {}
 
@@ -39,7 +39,18 @@ class ExperimentRunner:
             pop_size=10,
             n_generations=n_generations
         )
-        nsga3_solutions = nsga3_optimizer.optimize(user, self.stations, self.grid, self.time_slot)
+
+        def nsga3_cb(gen):
+            if progress_callback:
+                progress_callback("nsga3", gen, n_generations)
+
+        nsga3_solutions = nsga3_optimizer.optimize(
+            user,
+            self.stations,
+            self.grid,
+            self.time_slot,
+            progress_callback=nsga3_cb
+        )
         nsga3_front = np.array([s["objectives"] for s in nsga3_solutions])
 
         results["nsga3"] = {
@@ -56,7 +67,18 @@ class ExperimentRunner:
             pop_size=10,
             n_generations=n_generations
         )
-        nsga2_solutions = nsga2_optimizer.optimize(user, self.stations, self.grid, self.time_slot)
+
+        def nsga2_cb(gen):
+            if progress_callback:
+                progress_callback("nsga2", gen, n_generations)
+
+        nsga2_solutions = nsga2_optimizer.optimize(
+            user,
+            self.stations,
+            self.grid,
+            self.time_slot,
+            progress_callback=nsga2_cb
+        )
         nsga2_front = np.array([s["objectives"] for s in nsga2_solutions])
 
         results["nsga2"] = {

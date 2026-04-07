@@ -1,6 +1,7 @@
 import numpy as np
 from typing import Any, Dict, List
 from pymoo.core.problem import Problem
+from pymoo.core.callback import Callback
 from pymoo.algorithms.moo.nsga3 import NSGA3
 from pymoo.optimize import minimize
 from pymoo.util.ref_dirs import get_reference_directions
@@ -76,6 +77,7 @@ class NSGA3Optimizer:
         stations: List[Dict[str, Any]],
         grid: Dict[str, Any],
         time_slot: str = "peak",
+        progress_callback=None
     ) -> List[Dict[str, Any]]:
         """Run NSGA-III to find Pareto-optimal station recommendations."""
         self.history = []
@@ -105,18 +107,31 @@ class NSGA3Optimizer:
         )
 
         from algorithm.core.iteration_history import IterationHistoryCallback
-        callback = IterationHistoryCallback()
+
+        class CombinedCallback(IterationHistoryCallback):
+            def __init__(self, external_cb) -> None:
+                super().__init__()
+                self.external_cb = external_cb
+
+            def notify(self, algorithm):
+                super().notify(algorithm)
+                if self.external_cb:
+                    self.external_cb(algorithm.n_gen)
+
+        callback = CombinedCallback(progress_callback) if progress_callback else IterationHistoryCallback()
+
 
         # Execute optimization
-        res = minimize(
-            problem,
-            algorithm,
-            termination,
+        kwargs = dict(
+            problem=problem,
+            algorithm=algorithm,
+            termination=termination,
             seed=1,
             callback=callback,
             save_history=False,
-            verbose=False
+            verbose=False,
         )
+        res = minimize(**kwargs)
 
         if hasattr(callback, 'history') and isinstance(callback.history, list):
             self.history = callback.history

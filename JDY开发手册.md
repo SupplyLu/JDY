@@ -65,7 +65,7 @@
 
 ## 2. 开发日志
 
-### [v0.3.1] - 2026-04-08
+### [v0.3.2] - 2026-04-08
 
 #### 已完成
 - [x] 修复 `frontend/src/views/Home.vue` 移动端城市切换入口：保留桌面端 header 城市选择器，同时新增 `.mobile-city-switch`，确保 `<768px` 时仍可切换城市。
@@ -134,12 +134,11 @@
 - [x] 新增算法迭代历史捕获模块 `algorithm/core/iteration_history.py`，支持 NSGA-III/NSGA-II 每代 Pareto 前沿与 Hypervolume 记录
 - [x] 优化器 `nsga3_optimizer.py` / `nsga2_optimizer.py` 集成迭代历史回调，暴露 `history` 属性
 - [x] 实验运行器 `experiment_runner.py` 返回 `iteration_history` 字段
-- [x] 后端实验接口 `/api/v1/experiments` 新增 `generations` 查询参数（范围 1-100），支持配置迭代代数
-- [x] 前端契约适配器 `contracts.js` 新增 `iterationHistory` 字段映射（snake_case → camelCase）
-- [x] 新增收敛曲线组件 `ConvergenceChart.vue`，展示 NSGA-III/NSGA-II 的 HV 随迭代变化折线图
-- [x] 新增前沿演化动画组件 `PopulationAnimation.vue`，支持播放/暂停/拖动查看每代 Pareto 前沿分布
-- [x] 算法对比页 `Comparison.vue` 集成收敛曲线卡片与前沿演化动画卡片，新增迭代代数输入控件
-- [x] 全量测试回归通过：后端 16/16 通过，前端契约 5/5 通过，前端构建通过
+- [x] 后端实验接口 `/api/v1/experiments` 新增 `generations` 查询参数（范围 1-100）
+- [x] 前端契约适配器 `contracts.js` 新增 `iterationHistory` 字段映射
+- [x] 新增收敛曲线组件 `ConvergenceChart.vue` 与前沿演化动画组件 `PopulationAnimation.vue`
+- [x] 算法对比页 `Comparison.vue` 集成收敛曲线与动画组件
+- [x] 全量测试回归通过
 
 #### 进行中
 - [ ] 后端持久化代码的实际编码落地（反馈落库、实验历史化）
@@ -152,6 +151,8 @@
 - 迭代历史数据结构：`{ generation: number, hypervolume: number, paretoFront: Point[] }`
 - 动画组件播放间隔 600ms，支持到达末代自动停止
 - 收敛曲线使用 Chart.js line 类型，X 轴为迭代代数，Y 轴为 Hypervolume
+- 实验实时机制为单进程设计，适用于开发演示；生产环境需接入 Redis 或数据库做任务状态共享
+- 进度百分比仅反映 NSGA-III 和 NSGA-II 的遗传算法迭代，基线算法（nearest/cheapest/weighted）不参与进度计算
 
 ---
 
@@ -774,6 +775,6 @@ cd frontend && npm run build
 
 ---
 
-**手册版本**: v0.3.1
+**手册版本**: v0.3.2
 **最后更新**: 2026-04-08
 **维护者**: JDY

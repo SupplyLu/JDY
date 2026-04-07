@@ -1,4 +1,4 @@
-from typing import List, Optional, Any
+from typing import List, Optional, Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -43,3 +43,10 @@ class FeedbackRequest(BaseModel):
     station_id: str
     rating: int = Field(..., ge=1, le=5)
     comment: Optional[str] = None
+
+
+class ExperimentConfig(BaseModel):
+    """Configuration for running an experiment."""
+    generations: int = Field(50, ge=10, le=500)
+    station_limit: int = Field(50, ge=10, le=500)
+    time_slot: Literal["peak", "flat", "valley"] = Field(default="peak")
