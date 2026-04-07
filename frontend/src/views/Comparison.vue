@@ -133,6 +133,20 @@
         </div>
       </el-card>
 
+      <el-card class="chart-card" shadow="hover">
+        <template #header>
+          <div class="card-header">
+            <span>Pareto 前沿演化动画</span>
+          </div>
+        </template>
+        <div class="chart-container">
+          <PopulationAnimation
+            :nsga3-history="nsga3History"
+            :nsga2-history="nsga2History"
+          />
+        </div>
+      </el-card>
+
       <!-- 算法详情 -->
       <el-card class="details-card" shadow="hover">
         <template #header>
@@ -165,6 +179,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import ConvergenceChart from '../components/ConvergenceChart.vue'
 import MetricsChart from '../components/MetricsChart.vue'
+import PopulationAnimation from '../components/PopulationAnimation.vue'
 import { useExperimentStore } from '../stores/experiments'
 
 const router = useRouter()
