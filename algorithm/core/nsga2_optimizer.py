@@ -1,5 +1,5 @@
 import numpy as np
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List
 from pymoo.core.problem import Problem
 from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.optimize import minimize
@@ -62,6 +62,7 @@ class NSGA2Optimizer:
         self.n_objectives = n_objectives
         self.pop_size = pop_size
         self.n_generations = n_generations
+        self.history = []
 
     def optimize(
         self,
@@ -71,6 +72,8 @@ class NSGA2Optimizer:
         time_slot: str = "peak",
     ) -> List[Dict[str, Any]]:
         """Run NSGA-II to find Pareto-optimal station recommendations."""
+        self.history = []
+
         if not stations:
             return []
 
@@ -91,15 +94,22 @@ class NSGA2Optimizer:
             n_max_evals=100000
         )
 
+        from algorithm.core.iteration_history import IterationHistoryCallback
+        callback = IterationHistoryCallback()
+
         # Execute optimization
         res = minimize(
             problem,
             algorithm,
             termination,
             seed=1,
+            callback=callback,
             save_history=False,
             verbose=False
         )
+
+        if hasattr(callback, 'history') and isinstance(callback.history, list):
+            self.history = callback.history
 
         # Process results
         candidates = []

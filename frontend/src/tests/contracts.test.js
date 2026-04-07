@@ -215,6 +215,15 @@ describe('数据适配器 - adaptExperimentResponse', () => {
           pareto_front: [
             { system_cost: 35.5, user_satisfaction: 0.85, accessibility_rate: 0.95 }
           ],
+          iteration_history: [
+            {
+              generation: 1,
+              hypervolume: 0.75,
+              pareto_front: [
+                { system_cost: 36.1, user_satisfaction: 0.82, accessibility_rate: 0.93 }
+              ]
+            }
+          ],
           solutions: [{ id: 'sol1' }]
         },
         nearest: {}
@@ -234,6 +243,15 @@ describe('数据适配器 - adaptExperimentResponse', () => {
         paretoFront: [
           { system_cost: 35.5, user_satisfaction: 0.85, accessibility_rate: 0.95 }
         ],
+        iterationHistory: [
+          {
+            generation: 1,
+            hypervolume: 0.75,
+            paretoFront: [
+              { system_cost: 36.1, user_satisfaction: 0.82, accessibility_rate: 0.93 }
+            ]
+          }
+        ],
         recommendations: [{ id: 'sol1' }]
       },
       {
@@ -241,6 +259,7 @@ describe('数据适配器 - adaptExperimentResponse', () => {
         label: '最近优先',
         metrics: {},
         paretoFront: [],
+        iterationHistory: [],
         recommendations: []
       }
     ])

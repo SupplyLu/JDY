@@ -4,8 +4,10 @@ import http from './http'
  * 运行算法对比实验
  * @param {number} limit - 站点数量限制
  */
-export const runExperiments = (limit = 50) => {
-  return http.get(`/experiments?limit=${limit}`)
+export const runExperiments = (limit = 50, generations = 5) => {
+  return http.get('/experiments', {
+    params: { limit, generations }
+  })
 }
 
 /**

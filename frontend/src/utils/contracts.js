@@ -87,6 +87,11 @@ export function adaptExperimentResponse(response) {
     label: labelMap[key] || key,
     metrics: value.metrics || {},
     paretoFront: value.pareto_front || [],
+    iterationHistory: (value.iteration_history || []).map((entry) => ({
+      generation: Number(entry.generation ?? 0),
+      hypervolume: Number(entry.hypervolume ?? 0),
+      paretoFront: entry.pareto_front || []
+    })),
     recommendations: value.recommendations || value.solutions || []
   }))
 }

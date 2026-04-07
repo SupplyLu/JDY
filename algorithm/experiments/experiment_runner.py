@@ -10,6 +10,7 @@ from algorithm.comparison.weighted_score import recommend_weighted
 from algorithm.core.nsga3_optimizer import NSGA3Optimizer
 from algorithm.core.nsga2_optimizer import NSGA2Optimizer
 from algorithm.core.objectives import evaluate_recommendation
+from algorithm.core.iteration_history import format_front_points
 from algorithm.evaluation.metrics import calculate_hypervolume
 
 
@@ -24,17 +25,7 @@ class ExperimentRunner:
         self.time_slot = time_slot
 
     def _format_pareto_front(self, front: np.ndarray) -> List[Dict[str, float]]:
-        if len(front) == 0:
-            return []
-
-        return [
-            {
-                "system_cost": round(float(point[0]), 2),
-                "user_satisfaction": round(float(1 - point[1]), 3),
-                "accessibility_rate": round(float(1 - point[2]), 3)
-            }
-            for point in front
-        ]
+        return format_front_points(front)
 
     def run_comparison(self, n_generations: int = 10) -> Dict[str, Any]:
         """Execute all algorithms and compute comparison metrics."""
@@ -54,7 +45,8 @@ class ExperimentRunner:
         results["nsga3"] = {
             "solutions": nsga3_solutions,
             "pareto_front": self._format_pareto_front(nsga3_front),
-            "metrics": self._calculate_algorithm_metrics(nsga3_solutions, nsga3_front)
+            "metrics": self._calculate_algorithm_metrics(nsga3_solutions, nsga3_front),
+            "iteration_history": nsga3_optimizer.history
         }
 
         # Run NSGA-II on first user
@@ -70,7 +62,8 @@ class ExperimentRunner:
         results["nsga2"] = {
             "solutions": nsga2_solutions,
             "pareto_front": self._format_pareto_front(nsga2_front),
-            "metrics": self._calculate_algorithm_metrics(nsga2_solutions, nsga2_front)
+            "metrics": self._calculate_algorithm_metrics(nsga2_solutions, nsga2_front),
+            "iteration_history": nsga2_optimizer.history
         }
 
         # Run nearest first

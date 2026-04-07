@@ -128,6 +128,33 @@
   1. 合并到 main 或 master 前完成复核
   2. 继续后续任务开发
 
+### [v0.2.3] - 2026-04-08
+
+#### 已完成
+- [x] 新增算法迭代历史捕获模块 `algorithm/core/iteration_history.py`，支持 NSGA-III/NSGA-II 每代 Pareto 前沿与 Hypervolume 记录
+- [x] 优化器 `nsga3_optimizer.py` / `nsga2_optimizer.py` 集成迭代历史回调，暴露 `history` 属性
+- [x] 实验运行器 `experiment_runner.py` 返回 `iteration_history` 字段
+- [x] 后端实验接口 `/api/v1/experiments` 新增 `generations` 查询参数（范围 1-100），支持配置迭代代数
+- [x] 前端契约适配器 `contracts.js` 新增 `iterationHistory` 字段映射（snake_case → camelCase）
+- [x] 新增收敛曲线组件 `ConvergenceChart.vue`，展示 NSGA-III/NSGA-II 的 HV 随迭代变化折线图
+- [x] 新增前沿演化动画组件 `PopulationAnimation.vue`，支持播放/暂停/拖动查看每代 Pareto 前沿分布
+- [x] 算法对比页 `Comparison.vue` 集成收敛曲线卡片与前沿演化动画卡片，新增迭代代数输入控件
+- [x] 全量测试回归通过：后端 16/16 通过，前端契约 5/5 通过，前端构建通过
+
+#### 进行中
+- [ ] 后端持久化代码的实际编码落地（反馈落库、实验历史化）
+- [ ] 仓库标准化初始化（`.worktrees/`、分支/worktree 策略、并行开发基线）
+
+#### 待办
+- [ ] 答辩PPT材料准备
+
+#### 备注
+- 迭代历史数据结构：`{ generation: number, hypervolume: number, paretoFront: Point[] }`
+- 动画组件播放间隔 600ms，支持到达末代自动停止
+- 收敛曲线使用 Chart.js line 类型，X 轴为迭代代数，Y 轴为 Hypervolume
+
+---
+
 ### [v0.2.0] - 2026-04-05
 
 #### 已完成
@@ -369,7 +396,7 @@ JDY/                                    # 项目根目录
 |------|------|---------|---------|
 | 首页/地图页 | `/` | 输入车辆状态，显示地图推荐、推荐列表与导航入口 | QueryForm.vue, MapView.vue, RecommendationList.vue |
 | 推荐详情页 | `/recommendation/:id` | 显示站点详情并提交用户反馈 | StationDetail.vue, FeedbackForm.vue |
-| 算法对比页 | `/comparison` | NSGA-III / NSGA-II / 基线算法图表对比 | MetricsChart.vue |
+| 算法对比页 | `/comparison` | NSGA-III / NSGA-II / 基线算法图表对比、收敛曲线、前沿演化动画 | MetricsChart.vue, ConvergenceChart.vue, PopulationAnimation.vue |
 | 实验记录页 | `/experiments` | 展示实验参数、结果排序与最佳算法摘要 | MetricsChart.vue, 表格组件 |
 
 ### 关键组件位置
@@ -402,6 +429,17 @@ JDY/                                    # 项目根目录
   - 使用 Chart.js
   - 支持：Pareto 前沿散点图、对比柱状图、折线图
 
+- **收敛曲线**: `frontend/src/components/ConvergenceChart.vue`
+  - 输入：`nsga3History` / `nsga2History`
+  - 输出：NSGA-III / NSGA-II Hypervolume 随迭代代数变化的双折线图
+  - 主要用于 `frontend/src/views/Comparison.vue`
+
+- **前沿演化动画**: `frontend/src/components/PopulationAnimation.vue`
+  - 输入：`nsga3History` / `nsga2History`
+  - 交互：播放、暂停、滑块拖动、代数标签
+  - 展示：当前代 Pareto 前沿散点（成本 vs 满意度）
+  - 组件内部负责定时器清理与 rerun 后回到第 1 代
+
 ### 布局文件
 
 - 主布局: `frontend/src/App.vue`
@@ -415,6 +453,8 @@ JDY/                                    # 项目根目录
 |------|---------|---------|---------|
 | 改推荐接口 | `backend/app/routers/recommendation.py` | `backend/app/services/recommender.py`, `backend/app/models/schemas.py`, `tests/backend/test_recommendation.py` | `python -m pytest tests/backend -q` |
 | 改实验接口/结果结构 | `backend/app/routers/experiments.py` | `algorithm/experiments/experiment_runner.py`, `backend/app/models/schemas.py`, `frontend/src/utils/contracts.js`, `tests/backend/test_experiments.py` | `python -m pytest tests/backend/test_experiments.py -q` |
+| 改迭代历史捕获 | `algorithm/core/iteration_history.py` | `algorithm/core/nsga3_optimizer.py`, `algorithm/core/nsga2_optimizer.py`, `algorithm/experiments/experiment_runner.py`, `tests/algorithm/test_experiment_runner.py` | `python -m pytest tests/algorithm/test_experiment_runner.py -q` |
+| 改对比页可视化 | `frontend/src/views/Comparison.vue` | `frontend/src/components/ConvergenceChart.vue`, `frontend/src/components/PopulationAnimation.vue`, `frontend/src/stores/experiments.js`, `frontend/src/api/experiments.js`, `frontend/src/utils/contracts.js` | `cd frontend && npx vitest run src/tests/contracts.test.js && npm run build` |
 | 改反馈持久化 | `backend/app/routers/experiments.py` | `backend/app/services/db.py`, `backend/app/services/feedback_repository.py`, `backend/app/models/schemas.py`, `tests/backend/test_experiments.py` | `python -m pytest tests/backend/test_experiments.py -q` |
 | 改实验页展示 | `frontend/src/views/Experiments.vue` | `frontend/src/stores/experiments.js`, `frontend/src/api/experiments.js`, `frontend/src/utils/contracts.js`, `frontend/src/tests/contracts.test.js` | `cd frontend && npx vitest run src/tests/contracts.test.js` |
 | 改地图/地址搜索 | `frontend/src/components/QueryForm.vue` | `frontend/src/components/MapView.vue`, `frontend/src/api/amap.js` | `cd frontend && npm run build` |
@@ -445,6 +485,8 @@ JDY/                                    # 项目根目录
                               ↓
 算法核心层 (algorithm/)
   ├── core/nsga3_optimizer.py ──→ NSGA-III主算法
+  ├── core/nsga2_optimizer.py ──→ NSGA-II对比算法
+  ├── core/iteration_history.py ─→ 统一捕获每代 HV 与 Pareto 前沿摘要
   ├── core/objectives.py ───────→ 三目标函数
   ├── comparison/*.py ──────────→ 对比算法
   └── evaluation/metrics.py ────→ HV/GD/IGD评估
@@ -456,7 +498,9 @@ JDY/                                    # 项目根目录
   ├── frontend/.env ────────────→ 高德 Key / Security Code 配置入口
   ├── components/MapView.vue ───→ 高德瓦片 + OSM 降级 + 推荐站点标记
   ├── views/Recommendation.vue ─→ 站点详情 + 用户反馈
-  ├── views/Comparison.vue ─────→ 算法对比图表
+  ├── views/Comparison.vue ─────→ 算法对比图表 + 收敛曲线 + 前沿演化动画
+  ├── components/ConvergenceChart.vue ─→ NSGA 收敛曲线
+  ├── components/PopulationAnimation.vue ─→ Pareto 前沿逐代播放
   └── views/Experiments.vue ────→ 实验参数与结果摘要
 ```
 
@@ -537,11 +581,12 @@ JDY/                                    # 项目根目录
 |------|------|------|------|
 | nsga3_optimizer.py | algorithm/core/ | NSGA-III核心 | ✅ 已实现 |
 | nsga2_optimizer.py | algorithm/core/ | NSGA-II对比 | ✅ 已实现 |
+| iteration_history.py | algorithm/core/ | NSGA 每代历史捕获与摘要格式化 | ✅ 已实现 |
 | objectives.py | algorithm/core/ | 目标函数 | ✅ 已实现 |
 | nearest_first.py | algorithm/comparison/ | 最近优先基线 | ✅ 已实现 |
 | cheapest_first.py | algorithm/comparison/ | 最低价基线 | ✅ 已实现 |
 | weighted_score.py | algorithm/comparison/ | 加权评分法 | ✅ 已实现 |
-| 算法层测试 | tests/algorithm/ | TDD回归测试 | ✅ 已完成 (20/20) |
+| 算法层测试 | tests/algorithm/ | TDD回归测试 | ✅ 已完成（含 iteration_history 回归） |
 | metrics.py | algorithm/evaluation/ | 评估指标 | ✅ 已实现 |
 | experiment_runner.py | algorithm/experiments/ | 实验运行器 | ✅ 已实现 |
 
@@ -594,12 +639,14 @@ JDY/                                    # 项目根目录
 | contracts.test.js | frontend/src/tests/ | 契约测试 | ✅ 已完成 |
 | Home.vue | frontend/src/views/ | 首页 | ✅ 已实现 |
 | Recommendation.vue | frontend/src/views/ | 推荐详情 | ✅ 已实现 |
-| Comparison.vue | frontend/src/views/ | 算法对比 | ✅ 已实现 |
+| Comparison.vue | frontend/src/views/ | 算法对比（含收敛曲线/前沿动画/代数控制） | ✅ 已实现 |
 | Experiments.vue | frontend/src/views/ | 实验记录 | ✅ 已实现 |
 | MapView.vue | frontend/src/components/ | 地图组件 | ✅ 已实现 |
 | QueryForm.vue | frontend/src/components/ | 表单组件 | ✅ 已实现 |
 | RecommendationList.vue | frontend/src/components/ | 列表组件 | ✅ 已实现 |
-| MetricsChart.vue | frontend/src/components/ | 图表组件 | ✅ 已实现 |
+| MetricsChart.vue | frontend/src/components/ | 图表基础组件 | ✅ 已实现 |
+| ConvergenceChart.vue | frontend/src/components/ | 收敛曲线组件 | ✅ 已实现 |
+| PopulationAnimation.vue | frontend/src/components/ | Pareto 前沿演化动画组件 | ✅ 已实现 |
 | StationDetail.vue | frontend/src/components/ | 详情组件 | ✅ 已实现 |
 | FeedbackForm.vue | frontend/src/components/ | 反馈组件 | ✅ 已实现 |
 
@@ -654,15 +701,37 @@ cd frontend && npm run dev
   3. 点击进入详情页可看到反馈表单；
   4. 进入实验页能看到算法对比数据。
 
+### 全链路测试验证（证明仓库健康）
+
+接手项目或完成开发后，请依次运行以下命令证明全量测试通过：
+
+```bash
+# 1. 运行算法层测试（项目根目录）
+python -m pytest tests/algorithm -q
+# 预期：全部通过
+
+# 2. 运行后端接口测试（项目根目录）
+python -m pytest tests/backend -q
+# 预期：全部通过（注意 jdy.db 会在测试时使用临时文件/内存或自动创建）
+
+# 3. 运行前端契约测试（frontend/ 目录）
+cd frontend && npx vitest run src/tests/contracts.test.js
+# 预期：全部通过
+
+# 4. 验证前端生产构建（frontend/ 目录）
+cd frontend && npm run build
+# 预期：构建成功，exit 0
+```
+
 ### 最小回归矩阵
 
 | 改动范围 | 必跑命令 | 通过标准 |
 |------|---------|---------|
 | 后端导入/启动 | `python -m pytest tests/backend/test_imports.py -q` | FastAPI 从项目根目录可正常导入与启动 |
 | 反馈与实验接口 | `python -m pytest tests/backend/test_experiments.py -q` | `/feedback`、`/experiments` 相关测试通过 |
-| 算法实验运行器 | `python -m pytest tests/algorithm/test_experiment_runner.py -q` | 实验运行器输出结构不回退 |
+| 算法实验运行器 | `python -m pytest tests/algorithm/test_experiment_runner.py -q` | 实验运行器输出结构不回退，含 `iteration_history` |
 | 前端契约适配 | `cd frontend && npx vitest run src/tests/contracts.test.js` | experiments/recommendation 契约适配通过 |
-| 前端构建 | `cd frontend && npm run build` | 页面可正常构建 |
+| 前端构建 | `cd frontend && npm run build` | 页面可正常构建，Comparison 页新图表组件可正常编译 |
 
 
 ---
@@ -705,6 +774,6 @@ cd frontend && npm run dev
 
 ---
 
-**手册版本**: v0.3.0
+**手册版本**: v0.3.1
 **最后更新**: 2026-04-08
 **维护者**: JDY
