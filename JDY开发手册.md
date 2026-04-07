@@ -1,7 +1,7 @@
 # JDY开发手册
 
 > 基于多源影响因数的充电站推荐系统研究与实现
-> 作者: JDY | 最后更新: 2026-04-07
+> 作者: JDY | 最后更新: 2026-04-08
 
 ---
 
@@ -64,6 +64,33 @@
 ---
 
 ## 2. 开发日志
+
+### [v0.3.0] - 2026-04-08
+
+#### 已完成
+- [x] **算法实时运行与状态反馈机制**（任务二）：
+  - 后端异步实验执行：FastAPI `BackgroundTasks` + 内存任务字典（`running_tasks`），避免 HTTP 请求阻塞
+  - 实验配置 schema：`ExperimentConfig`（`generations: 10-500`, `station_limit: 10-500`, `time_slot: peak|flat|valley`）
+  - 新增 API：
+    - `POST /api/v1/experiments/run` - 启动后台实验，返回 `task_id`
+    - `GET /api/v1/experiments/status/{task_id}` - 查询任务状态（含 `progress`, `current_generation`, `current_algorithm`, `results`）
+  - Pymoo 进度回调：`NSGA3Optimizer` / `NSGA2Optimizer` 通过 `pymoo.core.callback.Callback` 将代数级进度推送到前端
+  - 进度计算：nsga3 = 0-45%，nsga2 = 45-90%，基线算法 = 90-100%；状态含 `current_algorithm` 字段
+  - 内存泄漏防护：每 10 个任务触发一次 TTL 清理（1 小时以上的已完成/错误任务自动移除）
+  - 前端轮询层：`experiments.js` API 封装 + Pinia store `runNewExperiment` / `startPolling` / `stopPolling`
+  - 前端 UI：`Experiments.vue` 新增配置弹窗（迭代次数/站点限制滑块）与进度卡片（实时百分比 + 代数标签）
+  - 全量测试：后端 8 项通过（异步流程、404、验证错误、异常处理），前端构建通过
+
+#### 进行中
+- [ ] 后端持久化代码的实际编码落地
+- [ ] 前端页面联调后的交互细节打磨
+
+#### 待办
+- [ ] 答辩PPT材料准备
+
+#### 备注
+- 实验实时机制为单进程设计，适用于开发演示；生产环境需接入 Redis 或数据库做任务状态共享
+- 进度百分比仅反映 NSGA-III 和 NSGA-II 的遗传算法迭代，基线算法（nearest/cheapest/weighted）不参与进度计算
 
 ### [v0.2.0] - 2026-04-05
 
