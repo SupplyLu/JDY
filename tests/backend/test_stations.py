@@ -3,7 +3,8 @@ from httpx import AsyncClient, ASGITransport
 from pathlib import Path
 import sys
 
-sys.path.append(str(Path(__file__).resolve().parents[2] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
 from app.main import app
 
@@ -36,6 +37,33 @@ async def test_get_stations_with_limit():
     assert response.status_code == 200
     data = response.json()
     assert len(data) <= 5
+
+
+@pytest.mark.asyncio
+async def test_get_stations_by_city_returns_only_matching_city():
+    """Test that city filter returns only stations for that city."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/stations?city=shanghai")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) > 0
+    assert all(station["city"] == "shanghai" for station in data)
+
+
+@pytest.mark.asyncio
+async def test_get_cities_returns_all_supported_cities():
+    """Test that GET /cities returns all loaded cities."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/cities")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data == {
+        "cities": ["beijing", "guangzhou", "shanghai", "shenzhen"]
+    }
 
 
 @pytest.mark.asyncio

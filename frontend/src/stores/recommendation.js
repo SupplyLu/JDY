@@ -1,17 +1,37 @@
 import { defineStore } from 'pinia'
 import { getRecommendations, getStations, getStation } from '../api/recommendation'
-import { DEFAULT_QUERY, adaptRecommendationResponse } from '../utils/contracts'
+import { CITY_OPTIONS, DEFAULT_QUERY, adaptRecommendationResponse } from '../utils/contracts'
+
+function getCityConfig(cityValue) {
+  return CITY_OPTIONS.find((city) => city.value === cityValue) || CITY_OPTIONS[0]
+}
+
+function buildCityQuery(cityValue, baseQuery = DEFAULT_QUERY) {
+  const city = getCityConfig(cityValue)
+  return {
+    ...baseQuery,
+    origin_latitude: city.center[0],
+    origin_longitude: city.center[1],
+    destination_latitude: city.defaultDestination[0],
+    destination_longitude: city.defaultDestination[1]
+  }
+}
+
+function emptyResult(query) {
+  return {
+    userId: '',
+    algorithm: query.algorithm,
+    query: { ...query },
+    items: []
+  }
+}
 
 export const useRecommendationStore = defineStore('recommendation', {
   state: () => ({
+    selectedCity: 'beijing',
     query: { ...DEFAULT_QUERY },
     algorithm: DEFAULT_QUERY.algorithm,
-    result: {
-      userId: '',
-      algorithm: 'nsga3',
-      query: { ...DEFAULT_QUERY },
-      items: []
-    },
+    result: emptyResult(DEFAULT_QUERY),
     selectedStationId: null,
     selectedStationDetail: null,
     stations: [],
@@ -21,6 +41,11 @@ export const useRecommendationStore = defineStore('recommendation', {
   getters: {
     recommendations: (state) => state.result.items,
     selectedRecommendation: (state) => state.result.items.find((item) => item.stationId === state.selectedStationId) || null,
+    currentCityConfig: (state) => getCityConfig(state.selectedCity),
+    mapCenter: (state) => {
+      const city = getCityConfig(state.selectedCity)
+      return { lat: city.center[0], lng: city.center[1] }
+    },
     mapMarkers: (state) => state.result.items.map((item) => ({
       id: item.stationId,
       lat: item.latitude,
@@ -38,6 +63,20 @@ export const useRecommendationStore = defineStore('recommendation', {
     selectStation(stationId) {
       this.selectedStationId = stationId
     },
+    clearRecommendations() {
+      this.result = emptyResult(this.query)
+      this.selectedStationId = null
+      this.selectedStationDetail = null
+    },
+    async changeCity(cityValue) {
+      const city = getCityConfig(cityValue)
+      this.selectedCity = city.value
+      this.query = buildCityQuery(city.value, this.query)
+      this.algorithm = this.query.algorithm
+      this.clearRecommendations()
+      await this.fetchStations(200, city.value)
+      return this.query
+    },
     async fetchRecommendations(payload = this.query) {
       this.loading = true
       try {
@@ -51,10 +90,10 @@ export const useRecommendationStore = defineStore('recommendation', {
         this.loading = false
       }
     },
-    async fetchStations(limit = 50) {
+    async fetchStations(limit = 50, city = this.selectedCity) {
       this.stationLoading = true
       try {
-        const response = await getStations(limit)
+        const response = await getStations(limit, city)
         this.stations = response || []
         return this.stations
       } finally {

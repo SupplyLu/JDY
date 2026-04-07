@@ -1,8 +1,39 @@
+export const CITY_OPTIONS = [
+  {
+    label: '北京',
+    value: 'beijing',
+    center: [39.9042, 116.4074],
+    defaultDestination: [39.9142, 116.4174]
+  },
+  {
+    label: '上海',
+    value: 'shanghai',
+    center: [31.2304, 121.4737],
+    defaultDestination: [31.2204, 121.4837]
+  },
+  {
+    label: '广州',
+    value: 'guangzhou',
+    center: [23.1291, 113.2644],
+    defaultDestination: [23.1191, 113.2744]
+  },
+  {
+    label: '深圳',
+    value: 'shenzhen',
+    center: [22.5431, 114.0579],
+    defaultDestination: [22.5531, 114.0679]
+  }
+]
+
+// Default city is Beijing
+const DEFAULT_CITY = 'beijing'
+const defaultCityConfig = CITY_OPTIONS.find((c) => c.value === DEFAULT_CITY)
+
 export const DEFAULT_QUERY = {
-  origin_latitude: 39.9042,
-  origin_longitude: 116.4074,
-  destination_latitude: 39.9142,
-  destination_longitude: 116.4174,
+  origin_latitude: defaultCityConfig.center[0],
+  origin_longitude: defaultCityConfig.center[1],
+  destination_latitude: defaultCityConfig.defaultDestination[0],
+  destination_longitude: defaultCityConfig.defaultDestination[1],
   battery_level: 35,
   battery_capacity: 60,
   expected_charge_ratio: 0.5,

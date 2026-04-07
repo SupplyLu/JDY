@@ -12,9 +12,14 @@ export const getRecommendations = (data, algorithm = 'nsga3') => {
 /**
  * 获取所有站点
  * @param {number} limit - 限制数量
+ * @param {string} city - 城市筛选（可选）
  */
-export const getStations = (limit = 50) => {
-  return http.get(`/stations?limit=${limit}`)
+export const getStations = (limit = 50, city = null) => {
+  const params = new URLSearchParams({ limit: limit.toString() })
+  if (city) {
+    params.append('city', city)
+  }
+  return http.get(`/stations?${params.toString()}`)
 }
 
 /**
