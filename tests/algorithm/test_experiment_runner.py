@@ -67,3 +67,37 @@ def test_experiment_runner_generates_comparison_report(tmp_path):
     assert "algorithms" in loaded
     assert "nsga3" in loaded["algorithms"]
     assert "best_hv_mean" in loaded["summary"]
+
+
+def test_experiment_runner_returns_iteration_history():
+    """Test that experiment runner captures iteration history for NSGA-III and NSGA-II."""
+    data_path = Path("data/raw")
+    with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
+        stations = json.load(f)[:10]
+    with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:
+        users = json.load(f)[:1]
+    with open(data_path / "grid_patterns.json", encoding="utf-8") as f:
+        grid = json.load(f)[0]
+
+    runner = ExperimentRunner(stations, users, grid, "peak")
+    results = runner.run_comparison(n_generations=2)
+
+    # Verify iteration_history exists in results
+    assert "iteration_history" in results["nsga3"]
+    assert "iteration_history" in results["nsga2"]
+
+    # Verify history length matches n_generations
+    assert len(results["nsga3"]["iteration_history"]) == 2
+    assert len(results["nsga2"]["iteration_history"]) == 2
+
+    # Verify structure of history items
+    for history in [results["nsga3"]["iteration_history"], results["nsga2"]["iteration_history"]]:
+        for item in history:
+            assert "generation" in item
+            assert "hypervolume" in item
+            assert "pareto_front" in item
+            assert isinstance(item["pareto_front"], list)
+
+    # Verify generation numbering starts at 1
+    assert results["nsga3"]["iteration_history"][0]["generation"] == 1
+    assert results["nsga2"]["iteration_history"][0]["generation"] == 1

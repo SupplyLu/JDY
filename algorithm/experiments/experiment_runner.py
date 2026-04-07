@@ -54,7 +54,8 @@ class ExperimentRunner:
         results["nsga3"] = {
             "solutions": nsga3_solutions,
             "pareto_front": self._format_pareto_front(nsga3_front),
-            "metrics": self._calculate_algorithm_metrics(nsga3_solutions, nsga3_front)
+            "metrics": self._calculate_algorithm_metrics(nsga3_solutions, nsga3_front),
+            "iteration_history": nsga3_optimizer.history
         }
 
         # Run NSGA-II on first user
@@ -70,7 +71,8 @@ class ExperimentRunner:
         results["nsga2"] = {
             "solutions": nsga2_solutions,
             "pareto_front": self._format_pareto_front(nsga2_front),
-            "metrics": self._calculate_algorithm_metrics(nsga2_solutions, nsga2_front)
+            "metrics": self._calculate_algorithm_metrics(nsga2_solutions, nsga2_front),
+            "iteration_history": nsga2_optimizer.history
         }
 
         # Run nearest first

@@ -62,6 +62,7 @@ class NSGA2Optimizer:
         self.n_objectives = n_objectives
         self.pop_size = pop_size
         self.n_generations = n_generations
+        self.history = []
 
     def optimize(
         self,
@@ -91,15 +92,22 @@ class NSGA2Optimizer:
             n_max_evals=100000
         )
 
+        from algorithm.core.iteration_history import IterationHistoryCallback
+        callback = IterationHistoryCallback()
+
         # Execute optimization
         res = minimize(
             problem,
             algorithm,
             termination,
             seed=1,
+            callback=callback,
             save_history=False,
             verbose=False
         )
+
+        if hasattr(callback, 'history'):
+            self.history = callback.history
 
         # Process results
         candidates = []
