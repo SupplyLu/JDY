@@ -10,10 +10,10 @@ export const useExperimentStore = defineStore('experiment', {
     latestFeedback: null
   }),
   actions: {
-    async fetchComparisons(limit = 50) {
+    async fetchComparisons(limit = 50, generations = 5) {
       this.loading = true
       try {
-        const response = await runExperiments(limit)
+        const response = await runExperiments(limit, generations)
         this.comparisons = adaptExperimentResponse(response)
         return this.comparisons
       } finally {

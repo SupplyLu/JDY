@@ -20,6 +20,32 @@
     />
 
     <div v-loading="store.loading" class="content-wrapper">
+      <el-card class="control-card" shadow="hover">
+        <div class="control-panel">
+          <div class="control-item">
+            <span class="control-label">迭代代数</span>
+            <el-input-number
+              v-model="generations"
+              :min="1"
+              :max="100"
+              controls-position="right"
+            />
+          </div>
+          <div class="control-item">
+            <span class="control-label">实验样本数</span>
+            <el-input-number
+              v-model="limit"
+              :min="1"
+              :max="200"
+              controls-position="right"
+            />
+          </div>
+          <el-button type="primary" :loading="store.loading" @click="loadComparisons">
+            重新运行实验
+          </el-button>
+        </div>
+      </el-card>
+
       <!-- 算法指标对比表格 -->
       <el-card class="metrics-card" shadow="hover">
         <template #header>
@@ -93,6 +119,20 @@
         </el-col>
       </el-row>
 
+      <el-card class="chart-card" shadow="hover">
+        <template #header>
+          <div class="card-header">
+            <span>收敛曲线对比</span>
+          </div>
+        </template>
+        <div class="chart-container">
+          <ConvergenceChart
+            :nsga3-history="nsga3History"
+            :nsga2-history="nsga2History"
+          />
+        </div>
+      </el-card>
+
       <!-- 算法详情 -->
       <el-card class="details-card" shadow="hover">
         <template #header>
@@ -123,12 +163,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import ConvergenceChart from '../components/ConvergenceChart.vue'
 import MetricsChart from '../components/MetricsChart.vue'
 import { useExperimentStore } from '../stores/experiments'
 
 const router = useRouter()
 const store = useExperimentStore()
 const errorMessage = ref('')
+const limit = ref(50)
+const generations = ref(5)
 
 // 格式化指标值
 const formatMetric = (value, prefix = '') => {
@@ -144,6 +187,14 @@ const formatMetric = (value, prefix = '') => {
   }
   return num.toFixed(3)
 }
+
+const nsga3History = computed(() => {
+  return store.comparisons.find(item => item.key === 'nsga3')?.iterationHistory || []
+})
+
+const nsga2History = computed(() => {
+  return store.comparisons.find(item => item.key === 'nsga2')?.iterationHistory || []
+})
 
 // 准备 Pareto 前沿散点图数据
 const paretoChartData = computed(() => {
@@ -200,7 +251,7 @@ const goHome = () => {
 const loadComparisons = async () => {
   errorMessage.value = ''
   try {
-    await store.fetchComparisons()
+    await store.fetchComparisons(limit.value, generations.value)
     if (!store.comparisons?.length) {
       errorMessage.value = '暂无算法对比数据'
     }
@@ -252,10 +303,30 @@ onMounted(() => {
   gap: 20px;
 }
 
+.control-card,
 .metrics-card,
 .chart-card,
 .details-card {
   width: 100%;
+}
+
+.control-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.control-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.control-label {
+  color: #606266;
+  font-size: 14px;
 }
 
 .card-header {
@@ -291,7 +362,8 @@ onMounted(() => {
     padding: 16px;
   }
 
-  .page-header {
+  .page-header,
+  .control-panel {
     flex-direction: column;
     align-items: flex-start;
   }
