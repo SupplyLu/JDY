@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Query, BackgroundTasks, HTTPException
 from typing import Dict, Any
 import uuid
+import time
+import asyncio
 
 from ..services.data_fusion import data_service
 from ..models.schemas import FeedbackRequest, ExperimentConfig
@@ -13,9 +15,20 @@ from algorithm.experiments.experiment_runner import ExperimentRunner
 
 router = APIRouter()
 
-# In-memory task store
+# In-memory task store (task_id -> dict)
+# Keys: task_id, status, progress, current_generation, total_generations, 
+#       current_algorithm, results, error_message, updated_at
 running_tasks: Dict[str, dict] = {}
 
+def cleanup_stale_tasks():
+    """Remove tasks older than 1 hour to prevent memory leaks."""
+    now = time.time()
+    stale_keys = [
+        k for k, v in running_tasks.items() 
+        if now - v.get("updated_at", now) > 3600
+    ]
+    for k in stale_keys:
+        del running_tasks[k]
 
 def run_experiment_task(task_id: str, config: ExperimentConfig):
     try:
@@ -24,26 +37,42 @@ def run_experiment_task(task_id: str, config: ExperimentConfig):
         grid = data_service.get_current_grid_status()
 
         def progress_cb(alg_name, current_gen, total_gen):
-            # Calculate overall progress. Assume nsga3 is 0-50%, nsga2 is 50-100%
+            # Calculate overall progress. 
+            # nsga3: 0-45%, nsga2: 45-90%, baselines: 90-100%
             base = 0
             if alg_name == "nsga2":
-                base = 50
+                base = 45
 
-            # Simple assumption: 2 algorithms take 50% each
-            alg_progress = (current_gen / total_gen) * 50
-            running_tasks[task_id]["progress"] = round(base + alg_progress, 1)
-            running_tasks[task_id]["current_generation"] = current_gen
+            alg_progress = (current_gen / total_gen) * 45
+            
+            # Update state
+            task = running_tasks.get(task_id)
+            if task:
+                task["progress"] = round(base + alg_progress, 1)
+                task["current_generation"] = current_gen
+                task["current_algorithm"] = alg_name
+                task["updated_at"] = time.time()
 
         runner = ExperimentRunner(stations, users, grid, config.time_slot)
+        
+        # The runner executes nsga3, nsga2, and 3 baselines sequentially
         results = runner.run_comparison(n_generations=config.generations, progress_callback=progress_cb)
 
-        running_tasks[task_id]["status"] = "completed"
-        running_tasks[task_id]["progress"] = 100.0
-        running_tasks[task_id]["results"] = {"algorithms": results}
+        # Mark as 100% when fully complete
+        task = running_tasks.get(task_id)
+        if task:
+            task["status"] = "completed"
+            task["progress"] = 100.0
+            task["current_algorithm"] = "done"
+            task["results"] = {"algorithms": results}
+            task["updated_at"] = time.time()
 
     except Exception as e:
-        running_tasks[task_id]["status"] = "error"
-        running_tasks[task_id]["error_message"] = str(e)
+        task = running_tasks.get(task_id)
+        if task:
+            task["status"] = "error"
+            task["error_message"] = str(e)
+            task["updated_at"] = time.time()
 
 
 @router.get("/experiments")
@@ -72,6 +101,10 @@ async def submit_feedback(feedback: FeedbackRequest):
 
 @router.post("/experiments/run")
 async def start_experiment(config: ExperimentConfig, background_tasks: BackgroundTasks):
+    # Occasional cleanup
+    if len(running_tasks) % 10 == 0:
+        cleanup_stale_tasks()
+        
     task_id = str(uuid.uuid4())
     running_tasks[task_id] = {
         "task_id": task_id,
@@ -79,7 +112,9 @@ async def start_experiment(config: ExperimentConfig, background_tasks: Backgroun
         "progress": 0.0,
         "current_generation": 0,
         "total_generations": config.generations,
-        "results": None
+        "current_algorithm": "initializing",
+        "results": None,
+        "updated_at": time.time()
     }
     background_tasks.add_task(run_experiment_task, task_id, config)
     return {"task_id": task_id, "status": "started"}
