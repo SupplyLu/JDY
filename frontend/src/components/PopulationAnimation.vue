@@ -4,7 +4,7 @@
     <div class="animation-controls">
       <el-button
         :type="playing ? 'warning' : 'primary'"
-        :icon="playing ? 'VideoPause' : 'VideoPlay'"
+        :icon="playing ? VideoPause : VideoPlay"
         circle
         @click="togglePlay"
       />
@@ -36,7 +36,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount, watch } from 'vue'
+import { VideoPause, VideoPlay } from '@element-plus/icons-vue'
 import MetricsChart from './MetricsChart.vue'
 
 const props = defineProps({
@@ -138,6 +139,16 @@ const onSliderChange = () => {
   playing.value = false
   stopTimer()
 }
+
+watch(
+  () => [props.nsga3History, props.nsga2History],
+  () => {
+    playing.value = false
+    stopTimer()
+    currentGeneration.value = 1
+  },
+  { deep: true }
+)
 
 onBeforeUnmount(() => {
   stopTimer()

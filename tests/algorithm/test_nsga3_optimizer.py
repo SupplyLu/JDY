@@ -2,6 +2,7 @@ from pathlib import Path
 import sys
 import json
 import numpy as np
+from unittest.mock import patch, MagicMock
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
@@ -93,3 +94,40 @@ def test_nsga3_results_dominate_baseline_algorithms():
     # Check if any NSGA-III solution beats nearest on cost
     better_cost_count = np.sum(nsga3_obj[:, 0] < nearest_eval["system_cost"])
     assert better_cost_count > 0, "NSGA-III should find cheaper solutions than nearest-first"
+
+
+def test_nsga3_optimizer_handles_malformed_callback_history():
+    """Test that optimizer handles malformed callback history gracefully."""
+    data_path = Path("data/raw")
+    with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
+        stations = json.load(f)[:5]
+    with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:
+        user = json.load(f)[0]
+    with open(data_path / "grid_patterns.json", encoding="utf-8") as f:
+        grid = json.load(f)[0]
+
+    optimizer = NSGA3Optimizer(
+        n_variables=len(stations),
+        n_objectives=3,
+        pop_size=10,
+        n_generations=2
+    )
+
+    mock_res = MagicMock()
+    mock_res.X = np.array([[0], [1]])
+    mock_res.F = np.array([
+        [1.0, 0.2, 0.3],
+        [1.1, 0.25, 0.35],
+    ])
+
+    with patch("algorithm.core.iteration_history.IterationHistoryCallback") as MockCallback, \
+         patch("algorithm.core.nsga3_optimizer.minimize", return_value=mock_res):
+        mock_instance = MagicMock()
+        mock_instance.history = "not_a_list"
+        MockCallback.return_value = mock_instance
+
+        results = optimizer.optimize(user, stations, grid, time_slot="peak")
+
+        assert isinstance(results, list)
+        assert optimizer.history == []
+

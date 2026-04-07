@@ -2,6 +2,7 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from pathlib import Path
 import sys
+from unittest.mock import patch
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "backend"))
 
@@ -56,8 +57,50 @@ async def test_get_experiments_with_generations():
 
     assert response.status_code == 200
     data = response.json()
-    assert len(data["algorithms"]["nsga3"]["iteration_history"]) == 3
-    assert len(data["algorithms"]["nsga2"]["iteration_history"]) == 3
+
+    for algorithm in ["nsga3", "nsga2"]:
+        history = data["algorithms"][algorithm]["iteration_history"]
+        assert len(history) == 3
+        assert [item["generation"] for item in history] == [1, 2, 3]
+
+        for item in history:
+            assert set(item.keys()) == {"generation", "hypervolume", "pareto_front"}
+            assert isinstance(item["generation"], int)
+            assert isinstance(item["hypervolume"], (int, float))
+            assert isinstance(item["pareto_front"], list)
+
+
+@pytest.mark.asyncio
+async def test_get_experiments_accepts_lower_bound_generations():
+    """Test that generations=1 is accepted and produces one NSGA iteration."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/api/v1/experiments?generations=1")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data["algorithms"]["nsga3"]["iteration_history"]) == 1
+    assert len(data["algorithms"]["nsga2"]["iteration_history"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_get_experiments_accepts_upper_bound_generations_lightweight():
+    """Test that generations=100 is accepted without running full heavy computation."""
+    with patch("app.routers.experiments.ExperimentRunner.run_comparison") as mock_run_comparison:
+        mock_run_comparison.return_value = {
+            "nsga3": {"iteration_history": []},
+            "nsga2": {"iteration_history": []},
+            "nearest": {},
+            "cheapest": {},
+            "weighted": {},
+        }
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.get("/api/v1/experiments?generations=100")
+
+    assert response.status_code == 200
+    assert mock_run_comparison.call_args.kwargs["n_generations"] == 100
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,5 @@
 import numpy as np
-from typing import List, Dict, Any
+from typing import Dict, List
 from pymoo.core.callback import Callback
 from pymoo.util.nds.non_dominated_sorting import NonDominatedSorting
 

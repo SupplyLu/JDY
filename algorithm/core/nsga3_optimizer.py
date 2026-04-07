@@ -1,5 +1,5 @@
 import numpy as np
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List
 from pymoo.core.problem import Problem
 from pymoo.algorithms.moo.nsga3 import NSGA3
 from pymoo.optimize import minimize
@@ -78,6 +78,8 @@ class NSGA3Optimizer:
         time_slot: str = "peak",
     ) -> List[Dict[str, Any]]:
         """Run NSGA-III to find Pareto-optimal station recommendations."""
+        self.history = []
+
         if not stations:
             return []
 
@@ -116,7 +118,7 @@ class NSGA3Optimizer:
             verbose=False
         )
 
-        if hasattr(callback, 'history'):
+        if hasattr(callback, 'history') and isinstance(callback.history, list):
             self.history = callback.history
 
         # Process results
