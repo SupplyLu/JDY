@@ -23,6 +23,19 @@ class ExperimentRunner:
         self.grid = grid
         self.time_slot = time_slot
 
+    def _format_pareto_front(self, front: np.ndarray) -> List[Dict[str, float]]:
+        if len(front) == 0:
+            return []
+
+        return [
+            {
+                "system_cost": round(float(point[0]), 2),
+                "user_satisfaction": round(float(1 - point[1]), 3),
+                "accessibility_rate": round(float(1 - point[2]), 3)
+            }
+            for point in front
+        ]
+
     def run_comparison(self, n_generations: int = 10) -> Dict[str, Any]:
         """Execute all algorithms and compute comparison metrics."""
         results = {}
@@ -40,7 +53,7 @@ class ExperimentRunner:
 
         results["nsga3"] = {
             "solutions": nsga3_solutions,
-            "pareto_front": nsga3_front.tolist(),
+            "pareto_front": self._format_pareto_front(nsga3_front),
             "metrics": self._calculate_algorithm_metrics(nsga3_solutions, nsga3_front)
         }
 
@@ -56,7 +69,7 @@ class ExperimentRunner:
 
         results["nsga2"] = {
             "solutions": nsga2_solutions,
-            "pareto_front": nsga2_front.tolist(),
+            "pareto_front": self._format_pareto_front(nsga2_front),
             "metrics": self._calculate_algorithm_metrics(nsga2_solutions, nsga2_front)
         }
 
@@ -95,7 +108,7 @@ class ExperimentRunner:
     def _calculate_algorithm_metrics(self, solutions, front: np.ndarray) -> Dict[str, float]:
         """Calculate common metrics for an algorithm."""
         if len(solutions) == 0:
-            return {"hv": 0.0, "avg_cost": 0.0, "avg_satisfaction": 0.0, "avg_accessibility": 0.0}
+            return {"hv_mean": 0.0, "avg_cost": 0.0, "avg_satisfaction": 0.0, "avg_accessibility": 0.0}
 
         # For 3D hypervolume, use a simple reference point (1.2, 1.2, 1.2) in normalized space
         # But our calculate_hypervolume only handles 2D, so use first 2 objectives for now
@@ -112,7 +125,7 @@ class ExperimentRunner:
             avg_acc = np.mean([s["accessibility_rate"] for s in solutions])
 
         return {
-            "hv": round(float(hv), 4),
+            "hv_mean": round(float(hv), 4),
             "avg_cost": round(float(avg_cost), 2),
             "avg_satisfaction": round(float(avg_sat), 3),
             "avg_accessibility": round(float(avg_acc), 3)
@@ -124,7 +137,7 @@ class ExperimentRunner:
             "timestamp": "2026-04-04",
             "algorithms": results,
             "summary": {
-                "best_hv": max((alg_data["metrics"]["hv"] for alg_data in results.values()), default=0.0)
+                "best_hv_mean": max((alg_data["metrics"]["hv_mean"] for alg_data in results.values()), default=0.0)
             }
         }
 

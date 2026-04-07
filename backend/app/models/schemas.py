@@ -39,7 +39,7 @@ class RecommendationResponse(BaseModel):
 
 class FeedbackRequest(BaseModel):
     """User feedback for a recommendation."""
-    user_id: str
+    user_id: str = Field("user_temp", description="User identifier")
     station_id: str
     rating: int = Field(..., ge=1, le=5)
     comment: Optional[str] = None

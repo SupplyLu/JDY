@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Query
 from typing import Dict, Any
 
-from app.services.data_fusion import data_service
-from app.models.schemas import FeedbackRequest
+from ..services.data_fusion import data_service
+from ..models.schemas import FeedbackRequest
 
 import sys
 from pathlib import Path
@@ -21,7 +21,7 @@ async def run_experiments(limit: int = Query(50, description="Limit number of st
     grid = data_service.get_current_grid_status()
 
     if not stations:
-        return {"algorithms": {"nsga3": {}, "nearest": {}, "cheapest": {}, "weighted": {}}}
+        return {"algorithms": {"nsga3": {}, "nsga2": {}, "nearest": {}, "cheapest": {}, "weighted": {}}}
 
     runner = ExperimentRunner(stations, users, grid, "peak")
     # For API response, run fewer generations so it doesn't time out

@@ -29,9 +29,21 @@ def test_experiment_runner_executes_all_algorithms():
     assert "weighted" in results
 
     # Verify metrics structure
-    assert "hv" in results["nsga3"]["metrics"]
+    assert "hv_mean" in results["nsga3"]["metrics"]
     assert "avg_cost" in results["nsga3"]["metrics"]
     assert "avg_satisfaction" in results["nsga3"]["metrics"]
+
+    # Verify pareto_front structure
+    assert isinstance(results["nsga3"]["pareto_front"], list)
+    if len(results["nsga3"]["pareto_front"]) > 0:
+        point = results["nsga3"]["pareto_front"][0]
+        assert isinstance(point, dict)
+        assert "system_cost" in point
+        assert "user_satisfaction" in point
+        assert "accessibility_rate" in point
+        # Verify it reversed the minimization properly (values <= 1 for ratio metrics)
+        assert 0 <= point["user_satisfaction"] <= 1
+        assert 0 <= point["accessibility_rate"] <= 1
 
 
 def test_experiment_runner_generates_comparison_report(tmp_path):
@@ -54,3 +66,4 @@ def test_experiment_runner_generates_comparison_report(tmp_path):
     loaded = json.loads(output_file.read_text(encoding="utf-8"))
     assert "algorithms" in loaded
     assert "nsga3" in loaded["algorithms"]
+    assert "best_hv_mean" in loaded["summary"]

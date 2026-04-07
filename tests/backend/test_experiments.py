@@ -24,6 +24,18 @@ async def test_get_experiments_returns_comparison():
     assert "cheapest" in data["algorithms"]
     assert "weighted" in data["algorithms"]
 
+    nsga3 = data["algorithms"]["nsga3"]
+    assert "metrics" in nsga3
+    assert "hv_mean" in nsga3["metrics"]
+    assert "avg_cost" in nsga3["metrics"]
+
+    if nsga3.get("pareto_front"):
+        point = nsga3["pareto_front"][0]
+        assert isinstance(point, dict)
+        assert "system_cost" in point
+        assert "user_satisfaction" in point
+        assert "accessibility_rate" in point
+
 
 @pytest.mark.asyncio
 async def test_get_experiments_with_limit():
@@ -49,5 +61,22 @@ async def test_post_feedback_records_user_choice():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.post("/api/v1/feedback", json=feedback_data)
 
+
+
+@pytest.mark.asyncio
+async def test_post_feedback_uses_default_user_when_missing():
+    """Test that POST /feedback still works without user_id for demo flow."""
+    feedback_data = {
+        "station_id": "S001",
+        "rating": 4,
+        "comment": "Good service"
+    }
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/api/v1/feedback", json=feedback_data)
+
     assert response.status_code == 200
-    assert response.json()["status"] == "success"
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["recorded"]["user_id"] == "user_temp"

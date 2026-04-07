@@ -1,7 +1,7 @@
 # JDY开发手册
 
 > 基于多源影响因数的充电站推荐系统研究与实现
-> 作者: JDY | 最后更新: 2026-04-06
+> 作者: JDY | 最后更新: 2026-04-07
 
 ---
 
@@ -84,8 +84,12 @@
 - [x] 全量测试回归通过：后端 35/35 通过，前端构建通过
 - [x] **高德地图接入**（2026-04-06）：新增 `frontend/src/api/amap.js` 封装地理编码，修改 `MapView.vue` 使用高德瓦片并降级到 OSM，修改 `QueryForm.vue` 增加地址搜索功能，新增 `frontend/.env` 配置高德 Key
 - [x] 联调回归修复：`FeedbackForm.vue` 补齐 `user_id`，`QueryForm.vue` 时间段枚举对齐后端（peak/flat/valley），电量单位修正为百分比
+- [x] **反馈持久化与实验记录历史化方案定稿**（2026-04-06）：已完成 SQLite 持久化与实验结果历史化的设计与实施拆解，明确按“SQLite 基础设施 → 反馈持久化 → 实验结果历史化与手动重算 → 前端实验页真实参数对接”的顺序推进。
+- [x] **仓库基线同步与提交边界收敛**（2026-04-07）：补充 `.gitignore` 忽略规则，明确排除 `.claude/` worktree 痕迹、`高德API.txt` 敏感凭据与 `test_db.py` 临时脚本；保留 `tasks/` 任务拆分文档进入版本管理，作为并行 CLI 开发的任务入口。
 
 #### 进行中
+- [ ] 后端持久化代码的实际编码落地
+- [ ] 仓库标准化初始化（`.worktrees/`、分支/worktree 策略、并行开发基线）
 - [ ] 前端页面联调后的交互细节打磨
 - [ ] 对比实验可视化细节优化
 
@@ -97,30 +101,31 @@
 - 后端统一从项目根目录启动：`python -m uvicorn backend.app.main:app --reload`
 - 当前已形成可演示闭环：首页查询 → 推荐结果 → 详情反馈 → 算法对比/实验页
 
-#### 当前业务状态快照 (2026-04-06 高德接入与联调完成)
-- **当前阶段**: 高德地图接入已落地（瓦片 + 地址搜索 + 降级），端到端联调已回归通过，系统具备完整演示能力。
+#### 当前业务状态快照 (2026-04-06 闭环设计完成阶段)
+- **当前阶段**: 高德地图接入已落地，且后端反馈落库与实验历史化设计的方案已定，正进入 SQLite 基础设施搭建与重算接口对接的实际编码阶段。
 - **当前可运行链路**:
   1. `frontend/src/views/Home.vue` 提交查询参数（支持地址搜索自动转坐标）
   2. `frontend/src/api/recommendation.js` 调用 `/api/v1/recommend`
   3. `frontend/src/stores/recommendation.js` 经 `frontend/src/utils/contracts.js` 适配数据
   4. `MapView.vue` 使用高德瓦片（失败自动降级 OSM）与 `RecommendationList.vue` 同步展示推荐结果
-  5. `Recommendation.vue` 展示站点详情并提交反馈（支持缺省 `user_id`）
-  6. `Comparison.vue` / `Experiments.vue` 调用 `/api/v1/experiments` 展示算法对比（HV、Pareto 图表正常）
+  5. `Recommendation.vue` 展示站点详情并提交反馈（即将接入 SQLite 持久化）
+  6. `Comparison.vue` / `Experiments.vue` 展示算法对比（即将接入历史记录查询与手动重算机制）
 - **当前已落地能力**:
   - 前端 4 个页面与 6 个核心组件已落地
   - 高德地图瓦片接入与降级策略已生效
   - 地址搜索功能已集成（`QueryForm.vue` 地址输入框 + `amap.js` 地理编码）
-  - 前端契约测试通过：`cd frontend && npx vitest run src/tests/contracts.test.js`
-  - 前端生产构建通过：`cd frontend && npm run build`
-  - 后端全量测试通过：`python -m pytest tests/ tests/backend/ tests/algorithm/ -q` (35/35)
-  - FastAPI 已可从项目根目录稳定启动
+  - 前端生产构建通过，后端主链路测试通过
 - **当前主要风险/待评审项**:
-  - 反馈接口仍为 mock 实现（未持久化到数据库）
-  - 实验页部分参数为静态文案（未与真实实验运行绑定）
-  - 缺少浏览器级端到端自动化测试
+  - 当前风险主要集中在 SQLite 初始建表、实验结果最新记录读取逻辑，以及前端从静态参数卡片迁移到真实元数据展示的契约兼容。
+- **接手第一步**:
+  1. 第一条命令先跑：`python -m pytest tests/backend/test_experiments.py -q`，确认当前 `/feedback` 与 `/experiments` 基线行为。
+  2. 第一优先任务：实现 `backend/app/services/db.py`，统一数据库路径、连接和建表入口，并以 `tests/backend/test_experiments.py` 中新增的 SQLite 落库断言作为首个失败用例起点。
+  3. 对应文件：`backend/app/services/`、`backend/app/routers/experiments.py`、`tests/backend/test_experiments.py`。
+  4. 完成标准：`POST /api/v1/feedback` 可真实落库；`GET /api/v1/experiments` 在无历史时 bootstrap 一条记录，在有历史时返回最近一条；`POST /api/v1/experiments/run` 可新增一条记录。
 - **下一步重点**:
-  1. 可视化细节优化（对比页图表、实验页摘要）
-  2. 输出答辩演示场景与展示素材
+  1. 按业务流顺序落地 4 个实施块：SQLite 基础设施 → 反馈持久化 → 实验结果历史化与手动重算 → 前端实验页真实参数对接。
+  2. 可视化细节优化（对比页图表、实验页摘要）
+  3. 输出答辩演示场景与展示素材
 
 ### [v0.1.0] - 2026-04-04
 
@@ -322,6 +327,16 @@ JDY/                                    # 项目根目录
 - 页面入口: `frontend/index.html`
 - 构建配置: `frontend/vite.config.js`
 
+### 按任务找文件
+
+| 任务 | 入口文件 | 相关文件 | 最小回归 |
+|------|---------|---------|---------|
+| 改推荐接口 | `backend/app/routers/recommendation.py` | `backend/app/services/recommender.py`, `backend/app/models/schemas.py`, `tests/backend/test_recommendation.py` | `python -m pytest tests/backend -q` |
+| 改实验接口/结果结构 | `backend/app/routers/experiments.py` | `algorithm/experiments/experiment_runner.py`, `backend/app/models/schemas.py`, `frontend/src/utils/contracts.js`, `tests/backend/test_experiments.py` | `python -m pytest tests/backend/test_experiments.py -q` |
+| 改反馈持久化 | `backend/app/routers/experiments.py` | `backend/app/services/db.py`, `backend/app/services/feedback_repository.py`, `backend/app/models/schemas.py`, `tests/backend/test_experiments.py` | `python -m pytest tests/backend/test_experiments.py -q` |
+| 改实验页展示 | `frontend/src/views/Experiments.vue` | `frontend/src/stores/experiments.js`, `frontend/src/api/experiments.js`, `frontend/src/utils/contracts.js`, `frontend/src/tests/contracts.test.js` | `cd frontend && npx vitest run src/tests/contracts.test.js` |
+| 改地图/地址搜索 | `frontend/src/components/QueryForm.vue` | `frontend/src/components/MapView.vue`, `frontend/src/api/amap.js` | `cd frontend && npm run build` |
+
 ---
 
 ## 6. 业务逻辑关联图
@@ -369,6 +384,40 @@ JDY/                                    # 项目根目录
 - **算法层**依赖**数据层**的输出格式
 - **后端层**依赖**算法层**的Python接口
 - **前端层**依赖**后端层**的REST API
+
+### SQLite 闭环实施约定
+
+#### 数据库文件
+- 默认数据库文件：`backend/app/data/jdy.db`
+- 测试环境应通过临时路径覆盖，避免污染演示数据。
+
+#### 计划中的表结构
+- `feedback_records`
+  - `id INTEGER PRIMARY KEY AUTOINCREMENT`
+  - `user_id TEXT NOT NULL`
+  - `station_id TEXT NOT NULL`
+  - `rating INTEGER NOT NULL`
+  - `comment TEXT`
+  - `created_at TEXT NOT NULL`
+- `experiment_runs`
+  - `id INTEGER PRIMARY KEY AUTOINCREMENT`
+  - `run_label TEXT NOT NULL`
+  - `station_limit INTEGER NOT NULL`
+  - `population_size INTEGER NOT NULL`
+  - `n_generations INTEGER NOT NULL`
+  - `crossover_probability REAL`
+  - `mutation_probability REAL`
+  - `time_slot TEXT NOT NULL`
+  - `sample_user_count INTEGER NOT NULL`
+  - `duration_seconds REAL NOT NULL`
+  - `algorithms_json TEXT NOT NULL`
+  - `created_at TEXT NOT NULL`
+
+#### 实施顺序
+1. `backend/app/services/db.py`：统一连接、建表与数据库路径。
+2. `backend/app/services/feedback_repository.py`：实现反馈写入。
+3. `backend/app/services/experiment_repository.py` + `experiment_service.py`：实现最新实验记录读取、bootstrap 与手动重算。
+4. `frontend/src/stores/experiments.js` + `frontend/src/views/Experiments.vue`：消费真实元数据，不再展示静态参数。
 
 ---
 
@@ -428,9 +477,14 @@ JDY/                                    # 项目根目录
 | experiments.py | backend/app/routers/ | 实验接口 | ✅ 已实现 |
 | data_fusion.py | backend/app/services/ | 数据融合 | ✅ 已实现 |
 | recommender.py | backend/app/services/ | 推荐服务 | ✅ 已实现 |
+| db.py | backend/app/services/ | SQLite基础 | 📌 计划中（未落地） |
+| feedback_repository.py | backend/app/services/ | 反馈数据写入 | 📌 计划中（未落地） |
+| experiment_repository.py | backend/app/services/ | 实验记录读写 | 📌 计划中（未落地） |
+| experiment_service.py | backend/app/services/ | 实验运行与引导 | 📌 计划中（未落地） |
 | schemas.py | backend/app/models/ | Pydantic模型 | ✅ 已实现 |
 | 后端接口测试 | tests/backend/ | API测试 | ✅ 已完成 (35/35) |
 | requirements.txt | 根目录 | 依赖清单 | ✅ 已创建 |
+| jdy.db | backend/app/data/ | SQLite 数据文件 | 🔄 运行时生成 |
 
 ### 前端层文件
 
@@ -473,6 +527,7 @@ JDY/                                    # 项目根目录
 | 前端构建 | frontend/ | `npm run build` |
 | 前端测试 | frontend/ | `npx vitest run src/tests/contracts.test.js` |
 | 后端导入回归测试 | 项目根目录 | `python -m pytest tests/backend/test_imports.py -q` |
+| 实验接口回归测试 | 项目根目录 | `python -m pytest tests/backend/test_experiments.py -q` |
 
 ### 快速启动（从零运行完整系统）
 
@@ -498,6 +553,28 @@ cd frontend && npm run dev
 # 前端默认监听：http://localhost:5173
 ```
 
+### 启动成功判定
+
+- 后端启动成功：访问 `http://localhost:8000/health` 返回 `{"status": "ok"}`。
+- 前端启动成功：打开 `http://localhost:5173` 能看到首页查询表单。
+- **最小验证可完全跳过高德配置**：如果只验证推荐、详情、实验页主链路，可以不创建 `frontend/.env`，直接手动输入经纬度；此时只有地址搜索不可用，地图展示与推荐链路仍可运行。
+- 最小演示路径：
+  1. 在首页直接使用默认坐标或手动输入经纬度提交查询；
+  2. 能看到地图标点与推荐列表；
+  3. 点击进入详情页可看到反馈表单；
+  4. 进入实验页能看到算法对比数据。
+
+### 最小回归矩阵
+
+| 改动范围 | 必跑命令 | 通过标准 |
+|------|---------|---------|
+| 后端导入/启动 | `python -m pytest tests/backend/test_imports.py -q` | FastAPI 从项目根目录可正常导入与启动 |
+| 反馈与实验接口 | `python -m pytest tests/backend/test_experiments.py -q` | `/feedback`、`/experiments` 相关测试通过 |
+| 算法实验运行器 | `python -m pytest tests/algorithm/test_experiment_runner.py -q` | 实验运行器输出结构不回退 |
+| 前端契约适配 | `cd frontend && npx vitest run src/tests/contracts.test.js` | experiments/recommendation 契约适配通过 |
+| 前端构建 | `cd frontend && npm run build` | 页面可正常构建 |
+
+
 ---
 
 ## 8. 手册维护规则
@@ -511,6 +588,7 @@ cd frontend && npm run dev
 2. **同步更新**
    - 代码改动后必须同步更新手册
    - 特别是[依赖库清单](#1-依赖库清单)和[工程文件清单](#7-工程文件清单)
+   - 手册记录的是项目基线、设计结论与实施入口；接手时要先运行 `git status` 判断当前工作区真实代码状态与未提交改动
 
 3. **版本记录**
    - 每次手册更新在[开发日志](#2-开发日志)中记录版本号
@@ -520,7 +598,11 @@ cd frontend && npm run dev
    - 手册修改后需经至少2轮无项目背景的Agent复核
    - 复核标准：新接触者能否理解项目结构、知道如何构建、知道在哪里修改
 
-5. **查阅优先**
+5. **临时文档清理**
+   - `docs/superpowers/specs/` 与 `docs/superpowers/plans/` 下的阶段性设计/计划文档，在关键内容同步吸收进本手册后应及时清理
+   - 清理前必须确认手册已经包含业务背景、实施顺序、关键文件、运行命令与风险说明，避免形成多头文档
+
+6. **查阅优先**
    - 遇到开发问题 → 优先阅读本手册
    - 修改代码前 → 先查看[改动纪律](#4-改动纪律)
    - 不清楚文件位置 → 查看[目录索引](#3-目录索引)
@@ -533,6 +615,6 @@ cd frontend && npm run dev
 
 ---
 
-**手册版本**: v0.2.1
+**手册版本**: v0.2.2
 **最后更新**: 2026-04-06
 **维护者**: JDY

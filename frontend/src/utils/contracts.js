@@ -49,9 +49,11 @@ export function adaptRecommendationResponse(response, query) {
 
 export function adaptExperimentResponse(response) {
   const algorithms = response.algorithms || {}
+  const labelMap = Object.fromEntries(ALGORITHM_OPTIONS.map((option) => [option.value, option.label]))
+
   return Object.entries(algorithms).map(([key, value]) => ({
     key,
-    label: key.toUpperCase(),
+    label: labelMap[key] || key,
     metrics: value.metrics || {},
     paretoFront: value.pareto_front || [],
     recommendations: value.recommendations || value.solutions || []

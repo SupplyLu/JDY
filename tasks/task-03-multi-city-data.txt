@@ -1,0 +1,321 @@
+# 任务三：多城市站点数据导入与地图中心动态切换
+
+## 任务概述
+当前系统只有北京的站点数据，导致所有推荐都集中在北京，地图也固定显示北京。需要扩展为支持多个城市的数据导入，并让前端地图和默认查询参数根据所选城市动态切换。
+
+## 当前状态
+- `data/raw/stations_beijing.json` - 只有北京 240 个站点
+- `simulation/station_generator.py` - 只会生成北京站点
+- `backend/app/services/data_fusion.py` - 启动时加载 stations_beijing.json
+- `frontend/src/components/MapView.vue` - 默认中心固定为北京 `(39.9042, 116.4074)`
+- `frontend/src/utils/contracts.js` - DEFAULT_QUERY 默认坐标也是北京
+- 前端没有城市选择器
+
+## 技术细节
+
+### 数据层修改
+
+#### 1. 扩展站点生成器支持多城市
+文件：`simulation/station_generator.py`
+
+当前可能只硬编码了北京的行政区和坐标范围，需要重构为支持多个城市配置。
+
+新增城市配置字典：
+```python
+CITY_CONFIGS = {
+    "beijing": {
+        "name": "北京",
+        "center": [39.9042, 116.4074],
+        "districts": ["海淀区", "朝阳区", "西城区", "东城区", "丰台区", "石景山区"],
+        "bounds": {
+            "lat_min": 39.4,
+            "lat_max": 40.2,
+            "lng_min": 115.8,
+            "lng_max": 117.2
+        }
+    },
+    "shanghai": {
+        "name": "上海",
+        "center": [31.2304, 121.4737],
+        "districts": ["浦东新区", "黄浦区", "徐汇区", "静安区", "长宁区", "闵行区"],
+        "bounds": {
+            "lat_min": 30.8,
+            "lat_max": 31.6,
+            "lng_min": 120.8,
+            "lng_max": 122.0
+        }
+    },
+    "guangzhou": {
+        "name": "广州",
+        "center": [23.1291, 113.2644],
+        "districts": ["天河区", "越秀区", "海珠区", "白云区", "番禺区", "黄埔区"],
+        "bounds": {
+            "lat_min": 22.8,
+            "lat_max": 23.5,
+            "lng_min": 112.8,
+            "lng_max": 113.8
+        }
+    },
+    "shenzhen": {
+        "name": "深圳",
+        "center": [22.5431, 114.0579],
+        "districts": ["南山区", "福田区", "罗湖区", "宝安区", "龙岗区", "龙华区"],
+        "bounds": {
+            "lat_min": 22.4,
+            "lat_max": 22.9,
+            "lng_min": 113.7,
+            "lng_max": 114.6
+        }
+    }
+}
+```
+
+修改生成逻辑，支持命令行参数：
+```bash
+python simulation/station_generator.py --city shanghai --output data/raw/stations_shanghai.json --count 200
+python simulation/station_generator.py --city guangzhou --output data/raw/stations_guangzhou.json --count 200
+python simulation/station_generator.py --city shenzhen --output data/raw/stations_shenzhen.json --count 200
+```
+
+#### 2. 生成多城市站点数据文件
+需要实际生成并提交以下文件：
+- `data/raw/stations_beijing.json`（保留现有或重新生成）
+- `data/raw/stations_shanghai.json`
+- `data/raw/stations_guangzhou.json`
+- `data/raw/stations_shenzhen.json`
+
+每个文件建议 150-240 个站点。
+
+### 后端修改
+
+#### 1. 修改 DataFusionService 支持多城市加载
+文件：`backend/app/services/data_fusion.py`
+
+当前可能只加载一个文件：
+```python
+self.stations = self._load_json('stations_beijing.json')
+```
+
+需要改为加载所有城市文件并支持按城市查询：
+```python
+class DataFusionService:
+    def __init__(self):
+        self.stations_by_city = {}
+        self.all_stations = []
+        self._load_all_city_stations()
+
+    def _load_all_city_stations(self):
+        cities = ['beijing', 'shanghai', 'guangzhou', 'shenzhen']
+        for city in cities:
+            filename = f'stations_{city}.json'
+            stations = self._load_json(filename)
+            self.stations_by_city[city] = stations
+            self.all_stations.extend(stations)
+
+    def get_stations_by_city(self, city: str):
+        return self.stations_by_city.get(city, [])
+
+    def get_all_cities(self):
+        return [
+            {
+                'key': 'beijing',
+                'name': '北京',
+                'center': [39.9042, 116.4074],
+                'station_count': len(self.stations_by_city.get('beijing', []))
+            },
+            ...
+        ]
+```
+
+#### 2. 修改 stations 路由支持按城市筛选
+文件：`backend/app/routers/stations.py`
+
+新增查询参数：
+```python
+@router.get('/stations')
+async def list_stations(city: Optional[str] = Query(None)):
+    if city:
+        return data_service.get_stations_by_city(city)
+    return data_service.get_all_stations()
+```
+
+新增城市列表 API：
+```python
+@router.get('/cities')
+async def list_cities():
+    return {'cities': data_service.get_all_cities()}
+```
+
+#### 3. 修改 recommendation 路由支持城市上下文
+文件：`backend/app/routers/recommendation.py`
+
+推荐请求可以新增 city 字段，或根据用户输入坐标自动匹配最近城市。
+
+更简单的方案：前端先根据所选城市设置 origin 坐标，再请求推荐，后端不用改接口。
+
+### 前端修改
+
+#### 1. 修改 DEFAULT_QUERY 支持动态城市
+文件：`frontend/src/utils/contracts.js`
+
+新增城市配置：
+```javascript
+export const CITY_OPTIONS = [
+  {
+    label: '北京',
+    value: 'beijing',
+    center: { lat: 39.9042, lng: 116.4074 },
+    defaultDestination: { lat: 39.9142, lng: 116.4174 }
+  },
+  {
+    label: '上海',
+    value: 'shanghai',
+    center: { lat: 31.2304, lng: 121.4737 },
+    defaultDestination: { lat: 31.2404, lng: 121.4837 }
+  },
+  {
+    label: '广州',
+    value: 'guangzhou',
+    center: { lat: 23.1291, lng: 113.2644 },
+    defaultDestination: { lat: 23.1391, lng: 113.2744 }
+  },
+  {
+    label: '深圳',
+    value: 'shenzhen',
+    center: { lat: 22.5431, lng: 114.0579 },
+    defaultDestination: { lat: 22.5531, lng: 114.0679 }
+  }
+]
+```
+
+#### 2. 在首页添加城市选择器
+文件：`frontend/src/views/Home.vue`
+
+在查询表单顶部添加：
+```vue
+<el-form-item label="城市">
+  <el-select v-model="selectedCity" @change="handleCityChange">
+    <el-option
+      v-for="city in CITY_OPTIONS"
+      :key="city.value"
+      :label="city.label"
+      :value="city.value"
+    />
+  </el-select>
+</el-form-item>
+```
+
+切换城市时：
+- 更新查询表单的 origin/destination 坐标
+- 重新加载该城市的站点数据
+- 更新地图中心
+- 清空当前推荐结果（避免显示其他城市的旧结果）
+
+#### 3. 修改 MapView.vue 支持动态中心
+文件：`frontend/src/components/MapView.vue`
+
+当前写死：
+```javascript
+map.setView([39.9042, 116.4074], 12)
+```
+
+需要改为接收 props：
+```vue
+<script setup>
+const props = defineProps({
+  center: {
+    type: Object,
+    default: () => ({ lat: 39.9042, lng: 116.4074 })
+  },
+  zoom: {
+    type: Number,
+    default: 12
+  }
+})
+
+watch(() => props.center, (newCenter) => {
+  if (map && newCenter) {
+    map.setView([newCenter.lat, newCenter.lng], props.zoom)
+  }
+}, { deep: true })
+</script>
+```
+
+#### 4. 修改 recommendation store 或页面逻辑
+确保获取推荐时使用当前城市的坐标。
+
+## 数据格式要求
+
+每个站点 JSON 需要包含城市字段：
+```json
+{
+  "station_id": "SH001",
+  "name": "浦东新区充电站SH001",
+  "city": "shanghai",
+  "city_name": "上海",
+  "district": "浦东新区",
+  "latitude": 31.2304,
+  "longitude": 121.4737,
+  "total_piles": 8,
+  "fast_piles": 5,
+  "slow_piles": 3,
+  "available_piles": 2,
+  "queue_count": 3,
+  "price_peak": 1.65,
+  "price_flat": 0.85,
+  "price_valley": 0.45,
+  "service_score": 4.2
+}
+```
+
+## 验收标准
+
+### 必须完成
+- [ ] station_generator.py 支持 --city 参数，可生成上海/广州/深圳数据
+- [ ] data/raw/ 下新增 3 个城市的站点数据文件
+- [ ] 后端 DataFusionService 加载所有城市数据
+- [ ] GET /api/v1/cities 返回城市列表
+- [ ] GET /api/v1/stations?city=shanghai 可按城市筛选站点
+- [ ] 前端首页有城市选择器
+- [ ] 切换城市后，地图中心切换到对应城市
+- [ ] 切换城市后，推荐结果不再固定是北京站点
+- [ ] DEFAULT_QUERY 不再硬编码北京，而是随所选城市变化
+
+### 可选增强
+- [ ] 根据用户输入的坐标自动识别最近城市
+- [ ] 城市切换后自动刷新推荐列表
+- [ ] 地图支持城市级别的边界框 fitBounds
+- [ ] 城市数据统计卡片（每个城市站点数、平均价格等）
+
+## 相关文件路径
+```
+simulation/station_generator.py
+data/raw/stations_shanghai.json (新建)
+data/raw/stations_guangzhou.json (新建)
+data/raw/stations_shenzhen.json (新建)
+backend/app/services/data_fusion.py
+backend/app/routers/stations.py
+frontend/src/utils/contracts.js
+frontend/src/views/Home.vue
+frontend/src/components/MapView.vue
+frontend/src/stores/recommendation.js (可能需要)
+```
+
+## 依赖
+- 无新增依赖，使用现有 Python/JSON/Leaflet 即可
+
+## 测试要点
+1. 分别生成 4 个城市的数据文件，检查坐标范围是否合理
+2. 后端 /api/v1/cities 返回正确的城市列表和站点数量
+3. /api/v1/stations?city=xxx 返回对应城市站点
+4. 前端切换城市后，地图中心立即变化
+5. 切换到上海/广州/深圳后，推荐结果坐标和名称属于对应城市
+6. 地图上的 marker 不再全部集中在北京
+
+## 预计工作量
+- 数据生成器重构：2-3 小时
+- 生成并验证多城市数据：1-2 小时
+- 后端多城市加载：2 小时
+- 前端城市切换和地图动态中心：3-4 小时
+- 测试：1-2 小时
+- 总计：9-13 小时

@@ -1,0 +1,327 @@
+# 任务二：算法实时运行与状态反馈机制
+
+## 任务概述
+实现算法的实时运行功能，让用户可以控制实验运行（开始/停止），并实时看到运行进度和中间结果，而不是等待整个算法完成后才显示结果。
+
+## 当前状态
+- `backend/app/routers/experiments.py` - 同步执行算法，HTTP 请求阻塞直到完成
+- `frontend/src/views/Experiments.vue` - 有"重新运行实验"按钮，但点击后只能等待
+- 当前运行 50 代大约需要 5-10 秒，随着站点数增加会更慢
+- 没有进度反馈，用户不知道算法运行到哪一步
+
+## 技术细节
+
+### 后端修改
+
+#### 1. 实现异步算法运行
+文件：`backend/app/routers/experiments.py`
+
+当前问题是同步执行：
+```python
+@router.get("/experiments")
+async def run_experiments(limit: int = 50):
+    runner = ExperimentRunner(...)
+    results = runner.run_comparison(n_generations=5)  # 阻塞
+    return {"algorithms": results}
+```
+
+需要改为异步任务模式：
+
+**方案 A：后台任务 + 轮询（推荐，简单可靠）**
+```python
+from fastapi import BackgroundTasks
+from typing import Dict
+import uuid
+
+# 内存存储运行状态（生产环境可用 Redis）
+running_tasks: Dict[str, dict] = {}
+
+@router.post("/experiments/run")
+async def start_experiment(
+    config: ExperimentConfig,
+    background_tasks: BackgroundTasks
+):
+    """启动实验，立即返回任务ID"""
+    task_id = str(uuid.uuid4())
+    running_tasks[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "current_generation": 0,
+        "results": None
+    }
+    background_tasks.add_task(run_experiment_async, task_id, config)
+    return {"task_id": task_id, "status": "started"}
+
+@router.get("/experiments/status/{task_id}")
+async def get_experiment_status(task_id: str):
+    """查询实验运行状态"""
+    if task_id not in running_tasks:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return running_tasks[task_id]
+
+async def run_experiment_async(task_id: str, config: ExperimentConfig):
+    """后台运行实验，更新进度"""
+    # 每完成一代更新一次进度
+    for gen in range(config.generations):
+        # 运行一代...
+        running_tasks[task_id]["progress"] = (gen + 1) / config.generations * 100
+        running_tasks[task_id]["current_generation"] = gen + 1
+
+    running_tasks[task_id]["status"] = "completed"
+    running_tasks[task_id]["results"] = final_results
+```
+
+**方案 B：WebSocket 实时推送（更实时，但复杂）**
+如果希望每代结果实时推送到前端，可以使用 WebSocket。
+
+#### 2. 修改 ExperimentRunner 支持进度回调
+文件：`algorithm/experiments/experiment_runner.py`
+
+添加进度回调参数：
+```python
+def run_comparison(
+    self,
+    n_generations: int = 10,
+    progress_callback: Optional[Callable[[int, dict], None]] = None
+) -> Dict[str, Any]:
+    """
+    progress_callback: 每完成一代调用一次
+        gen: 当前代数 (1-based)
+        data: 当前代的指标数据
+    """
+    for gen in range(1, n_generations + 1):
+        # 运行一代优化...
+
+        if progress_callback:
+            progress_callback(gen, {
+                "hypervolume": current_hv,
+                "pareto_front": current_front
+            })
+```
+
+#### 3. 修改优化器支持分代运行
+文件：`algorithm/core/nsga3_optimizer.py`
+
+pymoo 默认是一次性运行所有代，需要修改为可以逐步运行：
+```python
+def optimize_step(
+    self,
+    user: Dict,
+    stations: List[Dict],
+    grid: Dict,
+    time_slot: str,
+    current_gen: int = 0
+) -> Tuple[List[Dict], bool]:
+    """
+    运行一代优化，返回当前解和是否完成
+    """
+    # 使用 algorithm.next() 或手动控制迭代
+```
+
+或者使用 pymoo 的 `minimize` 的 `seed` 和 `termination` 参数分步执行。
+
+### 前端修改
+
+#### 1. 修改 experiments store 支持异步任务
+文件：`frontend/src/stores/experiments.js`
+
+```javascript
+export const useExperimentStore = defineStore('experiments', {
+  state: () => ({
+    loading: false,
+    comparisons: [],
+    // 新增
+    taskId: null,
+    taskStatus: null,  // 'idle' | 'running' | 'completed' | 'error'
+    progress: 0,       // 0-100
+    currentGeneration: 0,
+    pollingInterval: null
+  }),
+
+  actions: {
+    async startExperiment(config) {
+      const response = await api.post('/experiments/run', config)
+      this.taskId = response.data.task_id
+      this.taskStatus = 'running'
+      this.startPolling()
+    },
+
+    startPolling() {
+      this.pollingInterval = setInterval(async () => {
+        const status = await api.get(`/experiments/status/${this.taskId}`)
+        this.progress = status.data.progress
+        this.currentGeneration = status.data.current_generation
+        this.taskStatus = status.data.status
+
+        if (status.data.status === 'completed') {
+          this.comparisons = this.formatResults(status.data.results)
+          this.stopPolling()
+        }
+      }, 1000)  // 每秒轮询一次
+    },
+
+    stopPolling() {
+      if (this.pollingInterval) {
+        clearInterval(this.pollingInterval)
+        this.pollingInterval = null
+      }
+    }
+  }
+})
+```
+
+#### 2. 修改 Experiments.vue 添加进度显示
+文件：`frontend/src/views/Experiments.vue`
+
+添加进度条和实时状态：
+```vue
+<template>
+  <!-- 在重新运行按钮上方添加 -->
+  <el-card v-if="store.taskStatus === 'running'" class="progress-card">
+    <div class="progress-header">
+      <span>实验运行中...</span>
+      <el-tag type="warning">第 {{ store.currentGeneration }} 代 / 共 {{ totalGenerations }} 代</el-tag>
+    </div>
+    <el-progress
+      :percentage="store.progress"
+      :stroke-width="20"
+      :status="store.progress === 100 ? 'success' : ''"
+    />
+    <div class="progress-detail">
+      <span>当前 HV: {{ currentHV }}</span>
+      <span>预计剩余时间: {{ estimatedTime }}</span>
+    </div>
+  </el-card>
+
+  <!-- 修改重新运行按钮 -->
+  <el-button
+    type="primary"
+    size="large"
+    :loading="store.taskStatus === 'running'"
+    :disabled="store.taskStatus === 'running'"
+    @click="startExperiment"
+  >
+    <el-icon><Refresh /></el-icon>
+    {{ store.taskStatus === 'running' ? '运行中...' : '重新运行实验' }}
+  </el-button>
+</template>
+```
+
+#### 3. 添加实验配置对话框
+文件：`frontend/src/views/Experiments.vue`
+
+点击"重新运行"时弹出配置对话框：
+```vue
+<el-dialog v-model="configDialogVisible" title="实验配置">
+  <el-form :model="experimentConfig">
+    <el-form-item label="迭代次数">
+      <el-slider v-model="experimentConfig.generations" :min="10" :max="200" :step="10" />
+    </el-form-item>
+    <el-form-item label="站点数量">
+      <el-slider v-model="experimentConfig.stationLimit" :min="10" :max="240" />
+    </el-form-item>
+    <el-form-item label="算法">
+      <el-checkbox-group v-model="experimentConfig.algorithms">
+        <el-checkbox label="nsga3">NSGA-III</el-checkbox>
+        <el-checkbox label="nsga2">NSGA-II</el-checkbox>
+        <el-checkbox label="nearest">最近优先</el-checkbox>
+        <el-checkbox label="cheapest">最低价优先</el-checkbox>
+        <el-checkbox label="weighted">加权评分</el-checkbox>
+      </el-checkbox-group>
+    </el-form-item>
+  </el-form>
+</el-dialog>
+```
+
+### API 设计
+
+#### POST /api/v1/experiments/run
+启动新实验
+```json
+// Request
+{
+  "generations": 50,
+  "station_limit": 50,
+  "algorithms": ["nsga3", "nsga2", "nearest", "cheapest", "weighted"],
+  "time_slot": "peak"
+}
+
+// Response
+{
+  "task_id": "uuid-string",
+  "status": "started"
+}
+```
+
+#### GET /api/v1/experiments/status/{task_id}
+查询实验状态
+```json
+// Response (running)
+{
+  "task_id": "uuid-string",
+  "status": "running",
+  "progress": 45.0,
+  "current_generation": 23,
+  "total_generations": 50,
+  "current_metrics": {
+    "nsga3": { "hypervolume": 0.67 },
+    "nsga2": { "hypervolume": 0.64 }
+  }
+}
+
+// Response (completed)
+{
+  "task_id": "uuid-string",
+  "status": "completed",
+  "progress": 100,
+  "results": { /* 完整结果 */ }
+}
+```
+
+## 验收标准
+
+### 必须完成
+- [ ] POST /api/v1/experiments/run 端点，异步启动实验
+- [ ] GET /api/v1/experiments/status/{task_id} 端点，返回运行状态
+- [ ] 前端显示进度条，实时更新百分比
+- [ ] 显示当前运行到第几代
+- [ ] 实验配置对话框，可设置迭代次数和站点数量
+- [ ] 运行中可以取消实验（可选）
+
+### 可选增强
+- [ ] WebSocket 实时推送每代结果（替代轮询）
+- [ ] 显示预计剩余时间
+- [ ] 运行过程中显示当前 HV 值
+- [ ] 支持同时运行多个实验对比
+
+## 相关文件路径
+```
+backend/app/routers/experiments.py
+backend/app/models/schemas.py (可能需要新增 ExperimentConfig 模型)
+algorithm/experiments/experiment_runner.py
+algorithm/core/nsga3_optimizer.py
+algorithm/core/nsga2_optimizer.py
+frontend/src/stores/experiments.js
+frontend/src/views/Experiments.vue
+frontend/src/views/Comparison.vue
+```
+
+## 依赖
+- FastAPI BackgroundTasks（已有）
+- 可选：Redis（用于生产环境任务存储）
+- 可选：WebSocket（fastapi 原生支持）
+
+## 测试要点
+1. 启动实验后立即返回 task_id，不阻塞
+2. 轮询接口能正确返回进度
+3. 实验完成后状态变为 completed，包含完整结果
+4. 前端进度条平滑更新
+5. 多次快速点击"重新运行"不会启动多个冲突任务
+6. 后端异常时前端能正确显示错误状态
+
+## 预计工作量
+- 后端异步任务框架：3-4 小时
+- 优化器分代运行支持：2-3 小时
+- 前端进度显示和轮询：3-4 小时
+- 集成测试：2 小时
+- 总计：10-13 小时

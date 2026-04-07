@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { adaptRecommendationItem, adaptRecommendationResponse } from '../utils/contracts.js'
+import { adaptRecommendationItem, adaptRecommendationResponse, adaptExperimentResponse } from '../utils/contracts.js'
 
 // 模拟推荐数据
 const mockRecommendationItem = {
@@ -106,5 +106,51 @@ describe('数据适配器 - adaptRecommendationResponse', () => {
     }
     const result = adaptRecommendationResponse(response, { algorithm: 'nsga3' })
     expect(result.items).toEqual([])
+  })
+})
+
+describe('数据适配器 - adaptExperimentResponse', () => {
+  it('应该正确适配实验响应', () => {
+    const result = adaptExperimentResponse({
+      algorithms: {
+        nsga3: {
+          metrics: {
+            hv_mean: 0.8123,
+            avg_cost: 35.5,
+            avg_satisfaction: 0.85,
+            avg_accessibility: 0.95
+          },
+          pareto_front: [
+            { system_cost: 35.5, user_satisfaction: 0.85, accessibility_rate: 0.95 }
+          ],
+          solutions: [{ id: 'sol1' }]
+        },
+        nearest: {}
+      }
+    })
+
+    expect(result).toEqual([
+      {
+        key: 'nsga3',
+        label: 'NSGA-III',
+        metrics: {
+          hv_mean: 0.8123,
+          avg_cost: 35.5,
+          avg_satisfaction: 0.85,
+          avg_accessibility: 0.95
+        },
+        paretoFront: [
+          { system_cost: 35.5, user_satisfaction: 0.85, accessibility_rate: 0.95 }
+        ],
+        recommendations: [{ id: 'sol1' }]
+      },
+      {
+        key: 'nearest',
+        label: '最近优先',
+        metrics: {},
+        paretoFront: [],
+        recommendations: []
+      }
+    ])
   })
 })

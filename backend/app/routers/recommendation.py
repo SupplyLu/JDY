@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Query, HTTPException
 from typing import Dict, Any
 
-from app.models.schemas import RecommendationRequest, RecommendationResponse
-from app.services.data_fusion import data_service
-from app.services.recommender import recommender_service
+from ..models.schemas import RecommendationRequest, RecommendationResponse
+from ..services.data_fusion import data_service
+from ..services.recommender import recommender_service
 
 router = APIRouter()
 

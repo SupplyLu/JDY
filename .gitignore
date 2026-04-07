@@ -154,3 +154,13 @@ Thumbs.db
 # Local configuration
 config.local.yaml
 .env.local
+
+# Claude worktrees and temporary files
+.claude/worktrees/
+.claude/
+
+# Sensitive files
+高德API.txt
+
+# Temporary scripts
+test_db.py

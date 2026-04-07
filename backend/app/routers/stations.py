@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Any, Dict
 
-from app.services.data_fusion import data_service
+from ..services.data_fusion import data_service
 
 router = APIRouter()
 

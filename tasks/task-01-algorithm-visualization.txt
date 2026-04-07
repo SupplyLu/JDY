@@ -1,0 +1,185 @@
+# 任务一：算法迭代过程可视化与收敛曲线展示
+
+## 任务概述
+为 JDY 充电站推荐系统的 NSGA-III/NSGA-II 算法添加迭代过程可视化功能，让用户能够看到算法是如何一步步收敛到最优解的。
+
+## 当前状态
+- `algorithm/experiments/experiment_runner.py` - 实验运行器，目前只返回最终结果
+- `algorithm/core/nsga3_optimizer.py` 和 `nsga2_optimizer.py` - 优化器，使用 pymoo 库
+- `backend/app/routers/experiments.py` - 后端 API，GET /api/v1/experiments 返回对比结果
+- `frontend/src/views/Comparison.vue` - 算法对比页面，有 Pareto 前沿散点图和 HV 柱状图
+- `frontend/src/views/Experiments.vue` - 实验管理页面，有重新运行按钮
+
+## 技术细节
+
+### 后端修改
+
+#### 1. 修改优化器以捕获迭代历史
+文件：`algorithm/core/nsga3_optimizer.py` 和 `algorithm/core/nsga2_optimizer.py`
+
+需要在优化过程中记录每一代的：
+- 种群目标值（三个目标：成本、满意度、可达率）
+- Pareto 前沿变化
+- 当前代的最优 HV 值
+- 种群多样性指标（可选）
+
+pymoo 的 `Algorithm` 类有 `callback` 机制，可以在每代结束时记录数据。
+
+示例代码结构：
+```python
+from pymoo.core.callback import Callback
+
+class IterationHistoryCallback(Callback):
+    def __init__(self):
+        super().__init__()
+        self.history = []
+
+    def notify(self, algorithm):
+        # 记录当前代的数据
+        gen = algorithm.n_gen
+        pop = algorithm.pop
+        # 计算并存储指标...
+        self.history.append({
+            "generation": gen,
+            "population": [...],  # 种群目标值
+            "pareto_front": [...],  # 当前 Pareto 前沿
+            "hypervolume": hv_value
+        })
+```
+
+#### 2. 修改 ExperimentRunner 返回历史数据
+文件：`algorithm/experiments/experiment_runner.py`
+
+修改 `run_comparison` 方法，在返回结果中包含：
+```python
+results["nsga3"] = {
+    "solutions": nsga3_solutions,
+    "pareto_front": self._format_pareto_front(nsga3_front),
+    "metrics": {...},
+    "iteration_history": nsga3_optimizer.history  # 新增
+}
+```
+
+#### 3. 新增 API 端点获取迭代详情
+文件：`backend/app/routers/experiments.py`
+
+新增端点：
+```python
+@router.get("/experiments/{algorithm}/iterations")
+async def get_iteration_history(algorithm: str, generations: int = Query(50)):
+    """获取指定算法的迭代历史数据，用于可视化收敛过程"""
+    # 运行算法并返回 iteration_history
+```
+
+### 前端修改
+
+#### 1. 新增收敛曲线图表组件
+文件：`frontend/src/components/ConvergenceChart.vue`
+
+使用 Chart.js 绘制：
+- X轴：迭代次数（1, 2, 3, ... n）
+- Y轴：Hypervolume 值
+- 多条线：NSGA-III、NSGA-II 的收敛曲线对比
+
+#### 2. 新增种群分布动画组件（可选增强）
+文件：`frontend/src/components/PopulationAnimation.vue`
+
+使用 ECharts 的 `animation` 功能或自定义 Canvas：
+- 3D 散点图展示每代种群在目标空间的分布
+- 播放按钮：自动播放迭代过程
+- 滑块：手动拖动查看任意一代
+- 颜色渐变：早期代用浅色，后期用深色
+
+#### 3. 修改 Comparison.vue 添加收敛曲线
+在现有图表区域添加新的卡片：
+```vue
+<el-col :xs="24" :md="12">
+  <el-card class="chart-card">
+    <template #header>
+      <span>收敛曲线 (HV vs 迭代次数)</span>
+    </template>
+    <ConvergenceChart :data="convergenceData" />
+  </el-card>
+</el-col>
+```
+
+#### 4. 修改 experiments store
+文件：`frontend/src/stores/experiments.js`
+
+添加：
+```javascript
+const fetchIterationHistory = async (algorithm, generations) => {
+  const response = await api.get(`/experiments/${algorithm}/iterations`, {
+    params: { generations }
+  })
+  return response.data
+}
+```
+
+## 数据结构约定
+
+### 迭代历史数据格式
+```json
+{
+  "algorithm": "nsga3",
+  "generations": 50,
+  "history": [
+    {
+      "generation": 1,
+      "hypervolume": 0.45,
+      "population": [
+        {"system_cost": 120.5, "user_satisfaction": 0.6, "accessibility_rate": 0.8},
+        ...
+      ],
+      "pareto_front": [
+        {"system_cost": 100.0, "user_satisfaction": 0.7, "accessibility_rate": 0.85},
+        ...
+      ]
+    },
+    ...
+  ]
+}
+```
+
+## 验收标准
+
+### 必须完成
+- [ ] 后端优化器能够记录每代的 HV 值和 Pareto 前沿
+- [ ] GET /api/v1/experiments 返回的结果包含 iteration_history
+- [ ] 前端 Comparison 页面显示收敛曲线图表（HV 随迭代次数变化）
+- [ ] 收敛曲线同时显示 NSGA-III 和 NSGA-II 两条线
+- [ ] 重新运行实验后，收敛曲线数据更新
+
+### 可选增强（如果时间允许）
+- [ ] 种群分布动画组件，可播放迭代过程
+- [ ] 独立的 /experiments/{algorithm}/iterations API 端点
+- [ ] 在图表上标注关键迭代点（如 HV 提升最大的代）
+
+## 相关文件路径
+```
+algorithm/core/nsga3_optimizer.py
+algorithm/core/nsga2_optimizer.py
+algorithm/experiments/experiment_runner.py
+backend/app/routers/experiments.py
+frontend/src/components/ConvergenceChart.vue (新建)
+frontend/src/components/PopulationAnimation.vue (新建，可选)
+frontend/src/views/Comparison.vue
+frontend/src/stores/experiments.js
+```
+
+## 依赖
+- pymoo（已有）- 用于 NSGA-III/NSGA-II 优化
+- Chart.js（已有，通过 vue-chartjs）- 用于绘制图表
+- ECharts（可选）- 用于 3D 动画效果
+
+## 测试要点
+1. 运行实验后，检查 API 返回是否包含 iteration_history
+2. 前端页面是否正确渲染收敛曲线
+3. 多次运行实验，曲线数据是否正确更新
+4. 大数据量（100代+）时前端性能是否流畅
+
+## 预计工作量
+- 后端修改：2-3 小时
+- 前端图表组件：3-4 小时
+- 集成测试：1-2 小时
+- 总计：6-9 小时

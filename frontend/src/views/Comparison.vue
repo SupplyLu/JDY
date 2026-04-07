@@ -156,8 +156,8 @@ const paretoChartData = computed(() => {
     return {
       label: algo.label,
       data: (algo.paretoFront || []).map(point => ({
-        x: point.system_cost || point.cost || 0,
-        y: point.user_satisfaction || point.satisfaction || 0
+        x: point.system_cost,
+        y: point.user_satisfaction
       })),
       backgroundColor: color,
       borderColor: color,
