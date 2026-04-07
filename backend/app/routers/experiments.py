@@ -4,9 +4,6 @@ from typing import Dict, Any
 from ..services.data_fusion import data_service
 from ..models.schemas import FeedbackRequest, ExperimentConfig
 
-import uuid
-from fastapi import BackgroundTasks, HTTPException
-
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[4]))

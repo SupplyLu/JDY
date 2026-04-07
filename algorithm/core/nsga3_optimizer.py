@@ -115,15 +115,17 @@ class NSGA3Optimizer:
         cb = ProgressCallback(progress_callback) if progress_callback else None
 
         # Execute optimization
-        res = minimize(
-            problem,
-            algorithm,
-            termination,
+        kwargs = dict(
+            problem=problem,
+            algorithm=algorithm,
+            termination=termination,
             seed=1,
             save_history=False,
             verbose=False,
-            callback=cb
         )
+        if cb is not None:
+            kwargs["callback"] = cb
+        res = minimize(**kwargs)
 
         # Process results
         candidates = []

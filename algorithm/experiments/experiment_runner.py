@@ -36,7 +36,7 @@ class ExperimentRunner:
             for point in front
         ]
 
-    def run_comparison(self, n_generations: int = 10, algorithms: List[str] = None, progress_callback=None) -> Dict[str, Any]:
+    def run_comparison(self, n_generations: int = 10, progress_callback=None) -> Dict[str, Any]:
         """Execute all algorithms and compute comparison metrics."""
         results = {}
 
