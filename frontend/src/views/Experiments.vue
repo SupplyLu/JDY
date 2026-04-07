@@ -25,6 +25,15 @@
     />
 
     <div v-loading="store.loading" class="content-wrapper">
+      <!-- 运行进度 -->
+      <el-card v-if="store.taskStatus === 'running'" class="progress-card" shadow="hover" style="margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+          <span>算法计算中...</span>
+          <el-tag type="warning">第 {{ store.currentGeneration }} 代 / 共 {{ store.totalGenerations }} 代</el-tag>
+        </div>
+        <el-progress :percentage="store.progress" :stroke-width="15" />
+      </el-card>
+
       <!-- 实验参数表 -->
       <el-card class="params-card" shadow="hover">
         <template #header>
@@ -125,28 +134,50 @@
         <el-button
           type="primary"
           size="large"
-          :loading="store.loading"
+          :loading="store.taskStatus === 'running'"
+          :disabled="store.taskStatus === 'running'"
           @click="rerunExperiments"
         >
           <el-icon><Refresh /></el-icon>
-          重新运行实验
+          {{ store.taskStatus === 'running' ? '运行中...' : '重新运行实验' }}
         </el-button>
       </div>
     </div>
+
+    <!-- 实验配置弹窗 -->
+    <el-dialog v-model="configDialogVisible" title="配置新实验" width="500px">
+      <el-form :model="experimentConfig" label-width="100px">
+        <el-form-item label="迭代次数">
+          <el-slider v-model="experimentConfig.generations" :min="10" :max="200" :step="10" />
+        </el-form-item>
+        <el-form-item label="站点限制">
+          <el-slider v-model="experimentConfig.station_limit" :min="10" :max="300" :step="10" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="configDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmStartExperiment">开始运行</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
-import MetricsChart from '../components/MetricsChart.vue'
 import { useExperimentStore } from '../stores/experiments'
 
 const router = useRouter()
 const store = useExperimentStore()
 const errorMessage = ref('')
+const configDialogVisible = ref(false)
+const experimentConfig = ref({
+  generations: 50,
+  station_limit: 100,
+  time_slot: 'peak'
+})
 
 // 获取算法数量
 const algorithmsCount = computed(() => {
@@ -205,27 +236,20 @@ const goHome = () => {
 }
 
 // 重新运行实验
-const rerunExperiments = async () => {
-  try {
-    await ElMessageBox.confirm(
-      '重新运行实验将覆盖当前数据，是否继续？',
-      '确认重新运行',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
+const rerunExperiments = () => {
+  configDialogVisible.value = true
+}
 
-    ElMessage.info('正在重新运行实验...')
-    await store.fetchComparisons()
-    ElMessage.success('实验重新运行完成')
+const confirmStartExperiment = async () => {
+  configDialogVisible.value = false
+  errorMessage.value = ''
+  try {
+    await store.runNewExperiment(experimentConfig.value)
+    ElMessage.info('已启动后台实验任务...')
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('重新运行实验失败:', error)
-      errorMessage.value = error?.response?.data?.detail || error?.message || '重新运行实验失败'
-      ElMessage.error(errorMessage.value)
-    }
+    console.error('启动实验失败:', error)
+    errorMessage.value = error?.response?.data?.detail || error?.message || '启动实验失败'
+    ElMessage.error(errorMessage.value)
   }
 }
 
