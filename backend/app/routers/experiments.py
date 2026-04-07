@@ -2,7 +2,6 @@ from fastapi import APIRouter, Query, BackgroundTasks, HTTPException
 from typing import Dict, Any
 import uuid
 import time
-import asyncio
 
 from ..services.data_fusion import data_service
 from ..models.schemas import FeedbackRequest, ExperimentConfig
@@ -21,11 +20,12 @@ router = APIRouter()
 running_tasks: Dict[str, dict] = {}
 
 def cleanup_stale_tasks():
-    """Remove tasks older than 1 hour to prevent memory leaks."""
+    """Remove completed/error tasks older than 1 hour to prevent memory leaks."""
     now = time.time()
     stale_keys = [
-        k for k, v in running_tasks.items() 
-        if now - v.get("updated_at", now) > 3600
+        k for k, v in running_tasks.items()
+        if v.get("status") in {"completed", "error"}
+        and now - v.get("updated_at", now) > 3600
     ]
     for k in stale_keys:
         del running_tasks[k]

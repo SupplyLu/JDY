@@ -43,11 +43,15 @@
         </template>
         <el-descriptions :column="2" border>
           <el-descriptions-item label="算法数量">{{ algorithmsCount }}</el-descriptions-item>
-          <el-descriptions-item label="种群大小">100</el-descriptions-item>
-          <el-descriptions-item label="迭代次数">500</el-descriptions-item>
-          <el-descriptions-item label="交叉概率">0.9</el-descriptions-item>
-          <el-descriptions-item label="变异概率">0.1</el-descriptions-item>
-          <el-descriptions-item label="运行时间">{{ store.comparisons.length > 0 ? '2.3s' : '-' }}</el-descriptions-item>
+          <el-descriptions-item label="站点限制">{{ experimentConfig.station_limit }}</el-descriptions-item>
+          <el-descriptions-item label="迭代次数">{{ store.taskStatus === 'running' ? store.totalGenerations : experimentConfig.generations }}</el-descriptions-item>
+          <el-descriptions-item label="时段">{{ experimentConfig.time_slot }}</el-descriptions-item>
+          <el-descriptions-item label="当前任务状态">
+            {{ store.taskStatus === 'idle' ? '未运行' : store.taskStatus }}
+          </el-descriptions-item>
+          <el-descriptions-item label="运行进度">
+            {{ store.taskStatus === 'idle' ? '-' : `${store.progress}%` }}
+          </el-descriptions-item>
         </el-descriptions>
       </el-card>
 
