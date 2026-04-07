@@ -110,7 +110,7 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, watch } from 'vue'
 import { ALGORITHM_OPTIONS, DEFAULT_QUERY } from '../utils/contracts'
 import { geocode } from '../api/amap'
 import { Search } from '@element-plus/icons-vue'
@@ -132,6 +132,13 @@ const searchOrigin = ref('')
 const searchDestination = ref('')
 const geocodingOrigin = ref(false)
 const geocodingDestination = ref(false)
+
+// 监听 initialValues 变化（例如城市切换后）
+watch(() => props.initialValues, (newValues) => {
+  if (newValues) {
+    Object.assign(form, newValues)
+  }
+}, { deep: true })
 
 const handleSearchOrigin = async () => {
   if (!searchOrigin.value.trim()) return

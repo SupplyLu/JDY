@@ -1,7 +1,7 @@
 # JDY开发手册
 
 > 基于多源影响因数的充电站推荐系统研究与实现
-> 作者: JDY | 最后更新: 2026-04-07
+> 作者: JDY | 最后更新: 2026-04-08
 
 ---
 
@@ -64,6 +64,69 @@
 ---
 
 ## 2. 开发日志
+
+### [v0.3.1] - 2026-04-08
+
+#### 已完成
+- [x] 修复 `frontend/src/views/Home.vue` 移动端城市切换入口：保留桌面端 header 城市选择器，同时新增 `.mobile-city-switch`，确保 `<768px` 时仍可切换城市。
+- [x] 修复 `backend/app/services/data_fusion.py` 多城市数据加载容错：按城市文件独立兜底，单个城市文件损坏不再导致所有站点数据清空。
+- [x] 修复 `backend/app/routers/recommendation.py` 推荐城市归属：根据请求起终点坐标推断最匹配城市，优先只在该城市站点集合内推荐。
+- [x] 新增回归测试：`frontend/src/tests/home-layout.test.js`、`tests/backend/test_data_fusion.py`、`tests/backend/test_recommendation.py::test_post_recommend_uses_city_matched_stations_for_shanghai_request`。
+- [x] 回归验证通过：后端 `21/21` 通过；前端 `9/9` 通过；前端构建通过。
+
+#### 当前业务状态快照 (2026-04-08 复核修复完成)
+- **移动端链路**: 首页在手机端保留独立城市切换条，不再因 `.header-actions` 隐藏导致无法切换城市。
+- **后端容错链路**: `DataFusionService` 对每个城市文件单独加载和降级，损坏文件只影响该城市，不影响其他城市数据可用性。
+- **推荐归属链路**: `/api/v1/recommend` 会根据请求坐标优先推断城市并限制候选站点范围，避免上海请求回退到北京站点。
+- **测试结果**: `pytest tests/backend -q` → `21 passed`；`cd frontend && npm test -- --run` → `9 passed`；`cd frontend && npm run build` 通过。
+
+### [v0.3.0] - 2026-04-08
+
+#### 已完成
+- [x] **多城市站点数据支持**（task-03-multi-city-data 分支）：扩展 `station_generator.py` 支持 `CITY_CONFIGS` 字典与 `--city` CLI 参数，可生成北京/上海/广州/深圳四城市站点数据，每条数据含 `city`、`city_name` 字段。
+- [x] 生成并提交 4 城市站点数据文件：`data/raw/stations_beijing.json`（240站）、`stations_shanghai.json`（200站）、`stations_guangzhou.json`（200站）、`stations_shenzhen.json`（200站）。
+- [x] 修改 `backend/app/services/data_fusion.py` 加载所有城市文件，新增 `get_stations_by_city(city)`、`get_all_cities()` 方法。
+- [x] 修改 `backend/app/routers/stations.py`：`GET /api/v1/stations` 支持 `city` 查询参数；新增 `GET /api/v1/cities`。
+- [x] 修改 `frontend/src/utils/contracts.js` 新增静态 `CITY_OPTIONS`（4城市配置）；`DEFAULT_QUERY` 起终点坐标改为从北京配置动态导出。
+- [x] 修改 `frontend/src/stores/recommendation.js` 新增 `selectedCity` 状态、`changeCity(cityValue)` action（重置坐标、清空结果、加载该城市站点）和 `currentCityConfig`、`mapCenter` getter。
+- [x] 修改 `frontend/src/api/recommendation.js`：`getStations()` 支持 `city` 参数。
+- [x] 修改 `frontend/src/views/Home.vue`：在 header 增加城市选择器（el-select），绑定 `store.selectedCity`，切换时调用 `store.changeCity()`。
+- [x] 修改 `frontend/src/components/MapView.vue`：新增 `center` prop，`watch` 监听变化后调用 `setView` 动态切换地图中心。
+- [x] 修改 `frontend/src/components/QueryForm.vue`：`watch` 监听 `initialValues` 变化自动同步表单坐标（城市切换时生效）。
+- [x] 更新前端契约测试 `frontend/src/tests/contracts.test.js`：新增 CITY_OPTIONS 与城市切换行为测试。
+- [x] 更新后端测试 `tests/backend/test_stations.py`：新增 `/stations?city=shanghai` 与 `/cities` 测试用例。
+- [x] 更新数据层测试 `tests/simulation/test_station_generator.py`：新增多城市字段与 `--city` CLI 参数测试。
+
+#### 当前业务状态快照 (2026-04-08 多城市支持完成)
+- **当前阶段**: 多城市站点数据导入与地图动态切换功能已完成，覆盖北京/上海/广州/深圳四城。
+- **当前可运行链路**:
+  1. 用户在首页 header 选择城市
+  2. `store.changeCity()` 重置查询坐标、清空旧结果、加载该城市站点数据
+  3. 地图中心动态切换到对应城市
+  4. `QueryForm.vue` 表单坐标自动同步
+  5. 用户点击"获取推荐"发起请求，后端根据坐标返回该城市推荐结果
+- **当前已落地能力**:
+  - 4 城市站点数据生成器（`--city --count --output`）
+  - 后端 `/api/v1/cities` 与 `/api/v1/stations?city=...`
+  - 前端城市切换器 + 动态地图中心 + 表单坐标同步 + 结果清空
+- **当前未完成**:
+  - 根据用户输入坐标自动识别最近城市（可选增强）
+  - 城市切换后自动刷新推荐（可选）
+  - 地图 `fitBounds` 到城市边界框（可选）
+- **验收标准对照**（必须完成项全部通过）:
+  - [x] station_generator.py 支持 --city 参数，可生成上海/广州/深圳数据
+  - [x] data/raw/ 下新增 3 个城市的站点数据文件
+  - [x] 后端 DataFusionService 加载所有城市数据
+  - [x] GET /api/v1/cities 返回城市列表
+  - [x] GET /api/v1/stations?city=shanghai 可按城市筛选站点
+  - [x] 前端首页有城市选择器
+  - [x] 切换城市后，地图中心切换到对应城市
+  - [x] 切换城市后，推荐结果不再固定是北京站点
+  - [x] DEFAULT_QUERY 不再硬编码北京，而是随所选城市变化
+- **测试结果**: 后端 6/6，通过；仿真 2/2，通过；前端 8/8，通过；前端构建通过。
+- **下一步重点**:
+  1. 合并到 main 或 master 前完成复核
+  2. 继续后续任务开发
 
 ### [v0.2.0] - 2026-04-05
 
@@ -302,6 +365,11 @@ JDY/                                    # 项目根目录
   - 默认加载高德在线瓦片，瓦片异常时自动降级到 OpenStreetMap
   - 显示推荐站点标记
   - 交互：点击 marker 跳转详情页
+
+- **首页城市切换**: `frontend/src/views/Home.vue`
+  - 桌面端城市选择器位于 header
+  - 移动端使用 `.mobile-city-switch` 独立展示，避免被 `.header-actions` 响应式隐藏
+  - 统一绑定 `store.selectedCity` 并调用 `store.changeCity()`
 
 - **查询表单**: `frontend/src/components/QueryForm.vue`
   - 输入起点/终点地址或经纬度、电量、算法等参数
@@ -615,6 +683,6 @@ cd frontend && npm run dev
 
 ---
 
-**手册版本**: v0.2.2
-**最后更新**: 2026-04-06
+**手册版本**: v0.3.0
+**最后更新**: 2026-04-08
 **维护者**: JDY

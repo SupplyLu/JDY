@@ -1,5 +1,21 @@
-import { describe, it, expect, vi } from 'vitest'
-import { adaptRecommendationItem, adaptRecommendationResponse, adaptExperimentResponse } from '../utils/contracts.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+
+vi.mock('../api/recommendation', () => ({
+  getRecommendations: vi.fn(),
+  getStations: vi.fn(),
+  getStation: vi.fn()
+}))
+
+import {
+  CITY_OPTIONS,
+  DEFAULT_QUERY,
+  adaptRecommendationItem,
+  adaptRecommendationResponse,
+  adaptExperimentResponse
+} from '../utils/contracts.js'
+import { useRecommendationStore } from '../stores/recommendation.js'
+import { getRecommendations, getStations } from '../api/recommendation.js'
 
 // 模拟推荐数据
 const mockRecommendationItem = {
@@ -21,6 +37,82 @@ const mockRecommendationResponse = {
   algorithm: 'nsga3',
   recommendations: [mockRecommendationItem]
 }
+
+describe('城市配置契约', () => {
+  it('应该提供四个静态城市选项及其坐标配置', () => {
+    expect(CITY_OPTIONS).toEqual([
+      {
+        label: '北京',
+        value: 'beijing',
+        center: [39.9042, 116.4074],
+        defaultDestination: [39.9142, 116.4174]
+      },
+      {
+        label: '上海',
+        value: 'shanghai',
+        center: [31.2304, 121.4737],
+        defaultDestination: [31.2204, 121.4837]
+      },
+      {
+        label: '广州',
+        value: 'guangzhou',
+        center: [23.1291, 113.2644],
+        defaultDestination: [23.1191, 113.2744]
+      },
+      {
+        label: '深圳',
+        value: 'shenzhen',
+        center: [22.5431, 114.0579],
+        defaultDestination: [22.5531, 114.0679]
+      }
+    ])
+  })
+
+  it('应该让默认查询使用北京城市配置的起终点坐标', () => {
+    const beijing = CITY_OPTIONS.find((city) => city.value === 'beijing')
+
+    expect(DEFAULT_QUERY.origin_latitude).toBe(beijing.center[0])
+    expect(DEFAULT_QUERY.origin_longitude).toBe(beijing.center[1])
+    expect(DEFAULT_QUERY.destination_latitude).toBe(beijing.defaultDestination[0])
+    expect(DEFAULT_QUERY.destination_longitude).toBe(beijing.defaultDestination[1])
+  })
+})
+
+describe('推荐仓库城市切换', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  it('应该在切换城市时重置查询坐标、清空旧结果并加载该城市站点', async () => {
+    getStations.mockResolvedValue([])
+
+    const store = useRecommendationStore()
+    store.result = {
+      userId: 'old-user',
+      algorithm: 'nsga3',
+      query: { ...DEFAULT_QUERY },
+      items: [{ stationId: 'legacy-station', latitude: 1, longitude: 2, name: '旧站点', rank: 1 }]
+    }
+    store.selectedStationId = 'legacy-station'
+    store.selectedStationDetail = { id: 'legacy-station' }
+
+    await store.changeCity('shanghai')
+
+    expect(store.selectedCity).toBe('shanghai')
+    expect(store.query.origin_latitude).toBe(31.2304)
+    expect(store.query.origin_longitude).toBe(121.4737)
+    expect(store.query.destination_latitude).toBe(31.2204)
+    expect(store.query.destination_longitude).toBe(121.4837)
+    expect(store.result.items).toEqual([])
+    expect(store.recommendations).toEqual([])
+    expect(store.mapMarkers).toEqual([])
+    expect(store.selectedStationId).toBe(null)
+    expect(store.selectedStationDetail).toBe(null)
+    expect(getRecommendations).not.toHaveBeenCalled()
+    expect(getStations).toHaveBeenCalledWith(200, 'shanghai')
+  })
+})
 
 describe('数据适配器 - adaptRecommendationItem', () => {
   it('应该正确适配推荐项目', () => {

@@ -11,6 +11,10 @@ const props = defineProps({
   markers: {
     type: Array,
     default: () => []
+  },
+  center: {
+    type: Object,
+    default: () => ({ lat: 39.9042, lng: 116.4074 })
   }
 })
 
@@ -22,10 +26,8 @@ const router = useRouter()
 const initMap = () => {
   if (!mapContainer.value) return
 
-  // 初始化地图，使用北京中心作为默认位置
-  map.value = L.map(mapContainer.value).setView([39.9042, 116.4074], 12)
+  map.value = L.map(mapContainer.value).setView([props.center.lat, props.center.lng], 12)
 
-  // 默认使用高德瓦片
   const amapUrl = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}'
   const osmUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 
@@ -35,7 +37,6 @@ const initMap = () => {
     maxZoom: 19
   })
 
-  // 降级逻辑：高德瓦片加载失败，切换回 OSM
   tileLayer.once('tileerror', () => {
     console.warn('高德地图瓦片加载失败，降级使用 OpenStreetMap')
     if (map.value && map.value.attributionControl) {
@@ -65,13 +66,11 @@ const renderMarkers = () => {
 
   if (props.markers.length === 0) return
 
-  // 创建标记组用于自动调整地图视野
   const bounds = L.latLngBounds()
 
   props.markers.forEach((marker) => {
     const { lat, lng, title, rank, id } = marker
 
-    // 创建自定义图标
     const iconHtml = `
       <div class="custom-marker rank-${rank}">
         <div class="marker-icon">${rank}</div>
@@ -85,7 +84,6 @@ const renderMarkers = () => {
       iconAnchor: [15, 30]
     })
 
-    // 创建标记
     const markerLayer = L.marker([lat, lng], { icon: customIcon })
       .addTo(map.value)
       .bindPopup(`
@@ -104,13 +102,17 @@ const renderMarkers = () => {
     bounds.extend([lat, lng])
   })
 
-  // 调整地图视野以包含所有标记
   if (props.markers.length > 0) {
     map.value.fitBounds(bounds, { padding: [50, 50] })
   }
 }
 
-// 全局点击处理函数
+const updateCenter = () => {
+  if (map.value && props.center) {
+    map.value.setView([props.center.lat, props.center.lng], 12)
+  }
+}
+
 window.handleMarkerClick = (id) => {
   router.push(`/recommendation/${id}`)
 }
@@ -128,9 +130,12 @@ onUnmounted(() => {
   window.handleMarkerClick = null
 })
 
-// 监听标记变化
 watch(() => props.markers, () => {
   renderMarkers()
+}, { deep: true })
+
+watch(() => props.center, () => {
+  updateCenter()
 }, { deep: true })
 </script>
 

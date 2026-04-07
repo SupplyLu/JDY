@@ -8,6 +8,14 @@
             智能充电站推荐系统
           </h1>
           <div class="header-actions">
+            <el-select v-model="store.selectedCity" @change="handleCityChange" style="width: 120px; margin-right: 10px;">
+              <el-option
+                v-for="city in CITY_OPTIONS"
+                :key="city.value"
+                :label="city.label"
+                :value="city.value"
+              />
+            </el-select>
             <el-button type="primary" text @click="router.push('/comparison')">
               <el-icon><DataAnalysis /></el-icon>
               算法对比
@@ -21,6 +29,17 @@
       </el-header>
 
       <el-main class="home-main">
+        <div class="mobile-city-switch">
+          <span class="mobile-city-switch__label">当前城市</span>
+          <el-select v-model="store.selectedCity" @change="handleCityChange" class="mobile-city-switch__select">
+            <el-option
+              v-for="city in CITY_OPTIONS"
+              :key="city.value"
+              :label="city.label"
+              :value="city.value"
+            />
+          </el-select>
+        </div>
         <el-row :gutter="20" class="main-row">
           <!-- 左侧：查询表单 -->
           <el-col :xs="24" :sm="24" :md="6" :lg="6" class="col-form">
@@ -45,7 +64,7 @@
               </el-tag>
             </div>
             <div class="map-wrapper">
-              <MapView :markers="store.mapMarkers" />
+              <MapView :markers="store.mapMarkers" :center="store.mapCenter" />
               <div v-if="store.loading" class="map-loading">
                 <div class="loading-content">
                   <el-icon class="is-loading"><Loading /></el-icon>
@@ -78,6 +97,7 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRecommendationStore } from '../stores/recommendation'
+import { CITY_OPTIONS } from '../utils/contracts'
 import QueryForm from '../components/QueryForm.vue'
 import MapView from '../components/MapView.vue'
 import RecommendationList from '../components/RecommendationList.vue'
@@ -85,6 +105,14 @@ import { Location, DataAnalysis, Setting, Search, MapLocation, List, Loading } f
 
 const store = useRecommendationStore()
 const router = useRouter()
+
+const handleCityChange = async (cityValue) => {
+  try {
+    await store.changeCity(cityValue)
+  } catch (error) {
+    console.error('切换城市失败:', error)
+  }
+}
 
 const handleFormSubmit = async (formData) => {
   try {
@@ -146,6 +174,28 @@ onMounted(() => {
 .header-actions {
   display: flex;
   gap: 10px;
+  align-items: center;
+}
+
+.mobile-city-switch {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.mobile-city-switch__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #606266;
+}
+
+.mobile-city-switch__select {
+  flex: 1;
 }
 
 .home-main {
@@ -240,6 +290,10 @@ onMounted(() => {
 
   .header-actions {
     display: none;
+  }
+
+  .mobile-city-switch {
+    display: flex;
   }
 
   .col-map {
