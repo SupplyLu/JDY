@@ -1,6 +1,7 @@
 import numpy as np
 from typing import Any, Dict, List, Union
 from pymoo.core.problem import Problem
+from pymoo.core.callback import Callback
 from pymoo.algorithms.moo.nsga3 import NSGA3
 from pymoo.optimize import minimize
 from pymoo.util.ref_dirs import get_reference_directions
@@ -75,6 +76,7 @@ class NSGA3Optimizer:
         stations: List[Dict[str, Any]],
         grid: Dict[str, Any],
         time_slot: str = "peak",
+        progress_callback=None
     ) -> List[Dict[str, Any]]:
         """Run NSGA-III to find Pareto-optimal station recommendations."""
         if not stations:
@@ -101,6 +103,17 @@ class NSGA3Optimizer:
             n_max_evals=100000
         )
 
+        class ProgressCallback(Callback):
+            def __init__(self, external_cb) -> None:
+                super().__init__()
+                self.external_cb = external_cb
+
+            def notify(self, algorithm):
+                if self.external_cb:
+                    self.external_cb(algorithm.n_gen)
+
+        cb = ProgressCallback(progress_callback) if progress_callback else None
+
         # Execute optimization
         res = minimize(
             problem,
@@ -108,7 +121,8 @@ class NSGA3Optimizer:
             termination,
             seed=1,
             save_history=False,
-            verbose=False
+            verbose=False,
+            callback=cb
         )
 
         # Process results
