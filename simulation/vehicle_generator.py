@@ -1,7 +1,12 @@
 from pathlib import Path
+import sys
 import json
 import random
 import argparse
+
+# 添加项目根目录到 sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.paths import VEHICLE_PROFILES
 
 SEED = 42
 random.seed(SEED)
@@ -59,11 +64,15 @@ def generate_vehicle_profiles(output_path, count=60):
 def main(args=None):
     """CLI entry point for vehicle generator."""
     parser = argparse.ArgumentParser(description="Generate vehicle profiles")
-    parser.add_argument("--output", type=str, default="data/raw/vehicle_profiles.json",
+    parser.add_argument("--output", type=str, default=None,
                         help="Output JSON file path")
     parser.add_argument("--count", type=int, default=60,
                         help="Number of vehicle profiles to generate")
     parsed = parser.parse_args(args)
+
+    # 如果未指定输出路径，使用动态路径
+    if parsed.output is None:
+        parsed.output = str(VEHICLE_PROFILES)
 
     generate_vehicle_profiles(parsed.output, parsed.count)
     print(f"Generated {parsed.count} vehicle profiles to {parsed.output}")

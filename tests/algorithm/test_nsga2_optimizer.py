@@ -7,6 +7,7 @@ import numpy as np
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from algorithm.core.nsga2_optimizer import NSGA2Optimizer
+from scripts.paths import STATIONS_BEIJING, VEHICLE_PROFILES, GRID_PATTERNS
 
 
 def test_nsga2_optimizer_initializes_with_parameters():
@@ -18,11 +19,11 @@ def test_nsga2_optimizer_initializes_with_parameters():
 
 
 def test_nsga2_optimizer_returns_solution_list():
-    with open("data/raw/stations_beijing.json", encoding="utf-8") as f:
+    with open(STATIONS_BEIJING, encoding="utf-8") as f:
         stations = json.load(f)[:10]
-    with open("data/raw/vehicle_profiles.json", encoding="utf-8") as f:
+    with open(VEHICLE_PROFILES, encoding="utf-8") as f:
         user = json.load(f)[0]
-    with open("data/raw/grid_patterns.json", encoding="utf-8") as f:
+    with open(GRID_PATTERNS, encoding="utf-8") as f:
         grid = json.load(f)[0]
 
     optimizer = NSGA2Optimizer(n_variables=len(stations), n_objectives=3, pop_size=10, n_generations=5)
@@ -36,11 +37,11 @@ def test_nsga2_optimizer_returns_solution_list():
 
 def test_nsga2_optimizer_handles_malformed_callback_history():
     """Test that optimizer handles malformed callback history gracefully."""
-    with open("data/raw/stations_beijing.json", encoding="utf-8") as f:
+    with open(STATIONS_BEIJING, encoding="utf-8") as f:
         stations = json.load(f)[:5]
-    with open("data/raw/vehicle_profiles.json", encoding="utf-8") as f:
+    with open(VEHICLE_PROFILES, encoding="utf-8") as f:
         user = json.load(f)[0]
-    with open("data/raw/grid_patterns.json", encoding="utf-8") as f:
+    with open(GRID_PATTERNS, encoding="utf-8") as f:
         grid = json.load(f)[0]
 
     optimizer = NSGA2Optimizer(n_variables=len(stations), n_objectives=3, pop_size=10, n_generations=2)

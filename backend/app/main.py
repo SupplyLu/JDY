@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import os
+from pathlib import Path
 
 from .routers import stations, recommendation, experiments
 
@@ -12,9 +12,9 @@ app = FastAPI(
 )
 
 # Mount static files for offline map tiles
-static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
-os.makedirs(static_dir, exist_ok=True)
-app.mount("/static", StaticFiles(directory=static_dir), name="static")
+static_dir = Path(__file__).resolve().parents[1] / "static"
+static_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 
 # Enable CORS for frontend

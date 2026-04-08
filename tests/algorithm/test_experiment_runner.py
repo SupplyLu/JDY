@@ -5,12 +5,13 @@ import json
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from algorithm.experiments.experiment_runner import ExperimentRunner
+from scripts.paths import DATA_RAW_DIR
 
 
 def test_experiment_runner_executes_all_algorithms():
     """Test that experiment runner runs baseline and NSGA-III algorithms."""
     # Load small subset for testing
-    data_path = Path("data/raw")
+    data_path = DATA_RAW_DIR
     with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
         stations = json.load(f)[:10]
     with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:
@@ -48,7 +49,7 @@ def test_experiment_runner_executes_all_algorithms():
 
 def test_experiment_runner_generates_comparison_report(tmp_path):
     """Test that runner can export results to JSON."""
-    data_path = Path("data/raw")
+    data_path = DATA_RAW_DIR
     with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
         stations = json.load(f)[:5]
     with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:
@@ -71,7 +72,7 @@ def test_experiment_runner_generates_comparison_report(tmp_path):
 
 def test_experiment_runner_returns_iteration_history():
     """Test that experiment runner captures iteration history for NSGA-III and NSGA-II."""
-    data_path = Path("data/raw")
+    data_path = DATA_RAW_DIR
     with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
         stations = json.load(f)[:10]
     with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:

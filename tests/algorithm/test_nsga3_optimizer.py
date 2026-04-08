@@ -8,6 +8,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from algorithm.core.nsga3_optimizer import NSGA3Optimizer
 from algorithm.core.objectives import evaluate_recommendation
+from scripts.paths import DATA_RAW_DIR, STATIONS_BEIJING, VEHICLE_PROFILES, GRID_PATTERNS
 
 
 def test_nsga3_optimizer_initializes_with_problem_definition():
@@ -26,7 +27,7 @@ def test_nsga3_optimizer_initializes_with_problem_definition():
 def test_nsga3_optimizer_runs_and_returns_pareto_front():
     """Test that optimizer runs and returns Pareto-optimal solutions."""
     # Load test data
-    data_path = Path("data/raw")
+    data_path = DATA_RAW_DIR
     with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
         stations = json.load(f)[:10]  # Use first 10 for speed
     with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:
@@ -63,11 +64,11 @@ def test_nsga3_results_dominate_baseline_algorithms():
     from algorithm.comparison.cheapest_first import recommend_cheapest
 
     # Setup test scenario
-    with open("data/raw/stations_beijing.json", encoding="utf-8") as f:
+    with open(STATIONS_BEIJING, encoding="utf-8") as f:
         stations = json.load(f)[:20]
-    with open("data/raw/vehicle_profiles.json", encoding="utf-8") as f:
+    with open(VEHICLE_PROFILES, encoding="utf-8") as f:
         user = json.load(f)[0]
-    with open("data/raw/grid_patterns.json", encoding="utf-8") as f:
+    with open(GRID_PATTERNS, encoding="utf-8") as f:
         grid = json.load(f)[0]
 
     # Get baseline recommendations
@@ -98,7 +99,7 @@ def test_nsga3_results_dominate_baseline_algorithms():
 
 def test_nsga3_optimizer_handles_malformed_callback_history():
     """Test that optimizer handles malformed callback history gracefully."""
-    data_path = Path("data/raw")
+    data_path = DATA_RAW_DIR
     with open(data_path / "stations_beijing.json", encoding="utf-8") as f:
         stations = json.load(f)[:5]
     with open(data_path / "vehicle_profiles.json", encoding="utf-8") as f:

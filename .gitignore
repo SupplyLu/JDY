@@ -165,3 +165,20 @@ config.local.yaml
 
 # Temporary scripts
 test_db.py
+
+# Generated startup scripts (created by install.py)
+# 这些脚本由 install.py 动态生成，不需要提交
+# run_backend.bat
+# run_frontend.bat
+# run_all.bat
+# run_backend.sh
+# run_frontend.sh
+# run_all.sh
+
+# IDE
+.idea/
+*.iml
+
+# Build outputs
+frontend/dist/
+frontend/.vite/

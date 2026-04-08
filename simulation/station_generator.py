@@ -1,7 +1,12 @@
 from pathlib import Path
+import sys
 import json
 import random
 import argparse
+
+# 添加项目根目录到 sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.paths import DATA_RAW_DIR, get_station_file
 
 SEED = 42
 random.seed(SEED)
@@ -115,9 +120,13 @@ def main(args=None):
     """CLI entry point for station generator."""
     parser = argparse.ArgumentParser(description="Generate charging station data")
     parser.add_argument("--city", type=str, default="beijing", choices=sorted(CITY_CONFIGS.keys()), help="City key")
-    parser.add_argument("--output", type=str, default="data/raw/stations_beijing.json", help="Output JSON file path")
+    parser.add_argument("--output", type=str, default=None, help="Output JSON file path")
     parser.add_argument("--count", type=int, default=240, help="Number of stations to generate")
     parsed = parser.parse_args(args)
+
+    # 如果未指定输出路径，使用动态路径
+    if parsed.output is None:
+        parsed.output = str(get_station_file(parsed.city))
 
     generate_stations(parsed.output, city=parsed.city, count=parsed.count)
     print(f"Generated {parsed.count} {parsed.city} stations to {parsed.output}")
