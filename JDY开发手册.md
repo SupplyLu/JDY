@@ -65,6 +65,36 @@
 
 ## 2. 开发日志
 
+### [v0.3.4] - 2026-04-08
+
+#### 已完成
+- [x] 排查并修复“JDY 项目后端无法运行”问题，确认根因不是源码损坏，而是项目根目录 `.venv` 虚拟环境存在但依赖未安装完成，导致 `fastapi`、`uvicorn` 等模块缺失。
+- [x] 在现有 `.venv` 中重新执行 `python -m pip install -r requirements.txt`，补齐后端依赖。
+- [x] 完成运行验证：启动 `backend.app.main:app` 成功，访问 `http://127.0.0.1:8000/health` 返回 `{"status":"ok"}`，访问根路由返回欢迎信息。
+- [x] 明确部署结论：Git 仓库仅保存源码与依赖清单，不保存已安装的虚拟环境内容；本次故障的直接原因是当前项目目录绑定的 `.venv` 为空环境/未完成安装，而非上传仓库导致源码不可运行。
+
+#### 当前业务状态快照 (2026-04-08 后端运行环境修复完成)
+- **后端运行状态**: 当前目录 `.venv` 已补齐 `requirements.txt` 依赖，FastAPI 后端可正常启动并响应健康检查。
+- **问题定性**: 故障属于“本地虚拟环境未完成安装”而非“仓库代码损坏”或“上传 Git 后失效”。
+- **验证结果**: `GET /health` 返回 `{"status":"ok"}`；`GET /` 返回欢迎消息，说明最小服务链路恢复正常。
+
+### [v0.3.3] - 2026-04-08
+
+#### 已完成
+- [x] 新增 `install.py` 一键安装脚本：自动创建 `.venv`、安装 Python 依赖、检查 Node.js、安装前端依赖并生成启动脚本。
+- [x] 新增 `scripts/paths.py` 统一动态路径入口，消除项目对固定物理目录和当前工作目录的隐式依赖。
+- [x] 修改 `simulation/*.py`、`backend/app/main.py` 与 `tests/algorithm/*`，统一改为基于项目根目录的动态路径解析。
+- [x] 新增跨平台启动脚本：`run_backend.*`、`run_frontend.*`、`run_all.*`，支持 Windows 与 Linux/macOS 一键启动。
+- [x] 新增 `upload_to_github.py`，用于后续快速上传仓库到 GitHub。
+- [x] 完成源码交付：生成离线压缩包 `JDY_Deploy.zip`，并推送远程仓库 `https://github.com/SupplyLu/JDY`。
+- [x] 新增答辩材料 `JDY项目答辩全过程说明.txt`，按项目开发手册口径整理项目构建过程、难点问题、解决思路与答辩表达稿。
+
+#### 当前业务状态快照 (2026-04-08 迁移部署整理完成)
+- **部署状态**: 项目已具备“源码仓库 + 一键安装 + 跨平台启动 + 离线压缩包”四位一体交付能力。
+- **路径状态**: 数据生成器、测试与后端静态目录均已改为动态路径解析，项目可迁移到任意磁盘目录。
+- **交付状态**: 当前可通过 GitHub 仓库和 ZIP 压缩包两种方式交付，适合答辩展示与后续继续开发。
+- **答辩状态**: 已补充专用答辩全过程说明 TXT，可直接用于答辩讲稿和项目复盘说明。
+
 ### [v0.3.2] - 2026-04-08
 
 #### 已完成
@@ -295,8 +325,14 @@
 ```
 JDY/                                    # 项目根目录
 ├── JDY开发手册.md                      # 本手册
+├── JDY项目答辩全过程说明.txt            # 答辩口述/复盘说明材料
 ├── README.md                           # 项目简介
 ├── .gitignore                          # Git忽略规则
+├── install.py                          # 一键安装脚本
+├── upload_to_github.py                 # GitHub上传辅助脚本
+├── run_backend.bat / run_backend.sh    # 后端启动脚本
+├── run_frontend.bat / run_frontend.sh  # 前端启动脚本
+├── run_all.bat / run_all.sh            # 前后端一键启动脚本
 ├── docs/                               # 设计文档
 │   ├── architecture.md                 # 系统架构
 │   ├── design-notes.md                 # 设计决策
@@ -336,6 +372,7 @@ JDY/                                    # 项目根目录
 ├── simulation/                         # 数据模拟器
 ├── tests/                              # 测试代码
 ├── scripts/                            # 工具脚本
+│   └── paths.py                        # 项目级动态路径统一入口
 ├── tasks/                              # 并行任务拆分文档
 │   ├── task-01-algorithm-visualization.txt
 │   ├── task-02-realtime-experiment.txt
@@ -563,8 +600,14 @@ JDY/                                    # 项目根目录
 | 文件 | 路径 | 作用 | 状态 |
 |------|------|------|------|
 | JDY开发手册.md | 根目录 | 开发规范 | ✅ 已创建 |
+| JDY项目答辩全过程说明.txt | 根目录 | 答辩讲稿 / 项目复盘 / 部署说明 | ✅ 已创建 |
 | README.md | 根目录 | 项目简介 | ✅ 已创建 |
 | .gitignore | 根目录 | Git忽略规则 | ✅ 已创建 |
+| install.py | 根目录 | 一键安装脚本 | ✅ 已实现 |
+| upload_to_github.py | 根目录 | GitHub 上传辅助脚本 | ✅ 已实现 |
+| run_all.bat / run_all.sh | 根目录 | 一键启动脚本 | ✅ 已实现 |
+| run_backend.bat / run_backend.sh | 根目录 | 后端启动脚本 | ✅ 已实现 |
+| run_frontend.bat / run_frontend.sh | 根目录 | 前端启动脚本 | ✅ 已实现 |
 | architecture.md | docs/ | 系统架构 | ✅ 已创建 |
 | design-notes.md | docs/ | 设计决策 | ✅ 已创建 |
 | 6个设计文档 | docs/设计思路/ | 详细设计 | 🔄 待填充 |
@@ -595,10 +638,11 @@ JDY/                                    # 项目根目录
 
 | 文件 | 路径 | 作用 | 状态 |
 |------|------|------|------|
-| station_generator.py | simulation/ | 站点数据生成器 | ✅ 已实现 |
-| vehicle_generator.py | simulation/ | 车辆数据生成器 | ✅ 已实现 |
-| traffic_generator.py | simulation/ | 路况数据生成器 | ✅ 已实现 |
-| grid_generator.py | simulation/ | 电网数据生成器 | ✅ 已实现 |
+| station_generator.py | simulation/ | 站点数据生成器（支持动态路径） | ✅ 已实现 |
+| vehicle_generator.py | simulation/ | 车辆数据生成器（支持动态路径） | ✅ 已实现 |
+| traffic_generator.py | simulation/ | 路况数据生成器（支持动态路径） | ✅ 已实现 |
+| grid_generator.py | simulation/ | 电网数据生成器（支持动态路径） | ✅ 已实现 |
+| paths.py | scripts/ | 项目级动态路径统一入口 | ✅ 已实现 |
 | stations_beijing.json | data/raw/ | 站点数据 | ✅ 已生成 |
 | vehicle_profiles.json | data/raw/ | 车辆画像 | ✅ 已生成 |
 | traffic_patterns.json | data/raw/ | 路况模式 | ✅ 已生成 |
@@ -655,13 +699,15 @@ JDY/                                    # 项目根目录
 
 | 工具 | 路径 | 说明 |
 |------|------|------|
-| Python | 系统PATH | Python 3.8+ |
+| Python | 系统PATH | Python 3.8+（推荐 3.11） |
 | pip | Python内置 | 依赖安装 |
-| Node.js | 系统PATH | Node 16+ |
+| Node.js | 系统PATH | Node 18+ |
 | npm | Node内置 | 前端依赖 |
 | Git | 系统PATH | 版本控制 |
-| 启动后端 | 项目根目录 | `python -m uvicorn backend.app.main:app --reload` |
-| 启动前端 | frontend/ | `npm run dev` |
+| 一键安装 | 项目根目录 | `python install.py` |
+| 一键启动 | 项目根目录 | `run_all.bat` / `./run_all.sh` |
+| 启动后端 | 项目根目录 | `run_backend.bat` / `./run_backend.sh` |
+| 启动前端 | frontend/ | `run_frontend.bat` / `./run_frontend.sh` |
 | 前端构建 | frontend/ | `npm run build` |
 | 前端测试 | frontend/ | `npx vitest run src/tests/contracts.test.js` |
 | 后端导入回归测试 | 项目根目录 | `python -m pytest tests/backend/test_imports.py -q` |
@@ -669,24 +715,51 @@ JDY/                                    # 项目根目录
 
 ### 快速启动（从零运行完整系统）
 
+#### 推荐方式：一键安装 + 一键启动
+
 ```bash
-# 1. 安装 Python 依赖（项目根目录）
-pip install -r requirements.txt
+# 1. 进入项目根目录
+cd JDY
 
-# 2. 安装前端依赖
-cd frontend && npm install
+# 2. 运行一键安装脚本（推荐 Python 3.11）
+python install.py
 
-# 3. 配置高德地图 Key（参见根目录 高德API.txt）
+# 3. 配置高德地图 Key（参见根目录 高德API.txt，可选）
 #    在 frontend/ 目录下新建 .env 文件并填入以下内容：
 #    VITE_AMAP_KEY=<从高德API.txt复制>
 #    VITE_AMAP_SECURITY_CODE=<从高德API.txt复制>
 #    说明：缺少此配置时地址搜索功能不可用，但坐标手动输入与地图展示仍正常。
 
-# 4. 启动后端（项目根目录，另开一个终端）
-python -m uvicorn backend.app.main:app --reload
+# 4. 一键启动
+# Windows:
+run_all.bat
+
+# Linux/macOS:
+./run_all.sh
+```
+
+#### 手动方式：分步安装与启动
+
+```bash
+# 1. 安装 Python 依赖（项目根目录）
+# Windows 推荐直接使用项目内虚拟环境解释器，避免误用系统 Python
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Linux/macOS:
+# .venv/bin/python -m pip install -r requirements.txt
+
+# 2. 安装前端依赖
+cd frontend && npm install
+
+# 3. 启动后端（项目根目录，另开一个终端）
+# Windows:
+.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Linux/macOS:
+# .venv/bin/python -m uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 # 后端默认监听：http://localhost:8000
 
-# 5. 启动前端（frontend/ 目录，另开一个终端）
+# 4. 启动前端（frontend/ 目录，另开一个终端）
 cd frontend && npm run dev
 # 前端默认监听：http://localhost:5173
 ```
@@ -695,6 +768,7 @@ cd frontend && npm run dev
 
 - 后端启动成功：访问 `http://localhost:8000/health` 返回 `{"status": "ok"}`。
 - 前端启动成功：打开 `http://localhost:5173` 能看到首页查询表单。
+- **环境排障提示**：若项目根目录已存在 `.venv`，但执行 `.venv\Scripts\python.exe -c "import fastapi"` 仍提示 `ModuleNotFoundError`，说明当前 `.venv` 为空环境或依赖未安装完成，应先重新执行 `.venv\Scripts\python.exe -m pip install -r requirements.txt`，不要误判为源码或 Git 仓库损坏。
 - **最小验证可完全跳过高德配置**：如果只验证推荐、详情、实验页主链路，可以不创建 `frontend/.env`，直接手动输入经纬度；此时只有地址搜索不可用，地图展示与推荐链路仍可运行。
 - 最小演示路径：
   1. 在首页直接使用默认坐标或手动输入经纬度提交查询；
@@ -775,6 +849,6 @@ cd frontend && npm run build
 
 ---
 
-**手册版本**: v0.3.2
+**手册版本**: v0.3.3
 **最后更新**: 2026-04-08
 **维护者**: JDY
